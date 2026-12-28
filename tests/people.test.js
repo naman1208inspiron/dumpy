@@ -1,0 +1,21 @@
+const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), os = require('node:os'), { DatabaseSync } = require('node:sqlite');
+const { Library } = require('../src/main/engine/library'), { PhoneEngine } = require('../src/main/engine/phone'), { FolderAdapter } = require('../src/main/devices/folder'), { MIGRATIONS } = require('../src/main/engine/db');
+const base = process.env.PV_TEST_DIR || os.tmpdir(), mk = t => { const d = fs.mkdtempSync(path.join(base, 'pvp-')); t.after(async () => { for (const l of t.libs || []) { await l.whenIdle(); await l.close(); } fs.rmSync(d, { recursive: true, force: true, maxRetries: 5 }); }); return d; };
+test('two people: own folders, same photo kept for each, and deleting checks the right copy', async t => {
+  const d = mk(t), lib = new Library(path.join(d, 'lib')), eng = new PhoneEngine(lib); t.libs = [lib];
+  for (const p of ['a', 'b']) { fs.mkdirSync(path.join(d, p)); fs.writeFileSync(path.join(d, p, 'same.jpg'), 'same bytes'); fs.writeFileSync(path.join(d, p, `${p}.jpg`), `only ${p}`); }
+  const two = lib.person({ name: 'Asha / Rao', color: '#2FA58C' }); assert.throws(() => lib.person({ name: 'asha / rao' }), /already/); lib.setOwner('B', two); const A = new FolderAdapter(path.join(d, 'a'), { remove: f => fs.promises.rm(f) }), B = new FolderAdapter(path.join(d, 'b'), { remove: f => fs.promises.rm(f) });
+  for (const [k, a] of [['A', A], ['B', B]]) { const s = await eng.scan(k, a); const r = await eng.import(k, a, s.items.map(i => i.id)); assert.equal(r.copied, 2); } await lib.whenIdle();
+  const rows = lib.db.all('SELECT profile_id p,rel_path r FROM media ORDER BY id'); assert.deepEqual(rows.map(x => x.p), [1, 1, two, two]); assert.ok(rows.slice(2).every(x => x.r.startsWith('asha'))); assert.equal(lib.timeline().length, 4); assert.deepEqual(lib.people().map(p => p.count), [2, 2]);
+  // B's own copy is damaged: A's healthy one must not stand in for it.
+  fs.writeFileSync(lib.abs(lib.db.get("SELECT rel_path r FROM media WHERE profile_id=? AND name='same.jpg'", two).r), 'damaged!!!'); const s = await eng.scan('B', B), c = await eng.clean('B', B, s.items.map(i => i.id)); assert.equal(c.deleted, 1); assert.deepEqual(c.kept.map(k => k.name), ['same.jpg']); assert.ok(fs.existsSync(path.join(d, 'b', 'same.jpg')));
+});
+test('giving a phone to someone else moves its photos, not what another phone also has', async t => {
+  const d = mk(t), lib = new Library(path.join(d, 'lib')), eng = new PhoneEngine(lib); t.libs = [lib]; for (const [p, l] of [['a', ['x', 'both']], ['b', ['both', 'y']]]) { fs.mkdirSync(path.join(d, p)); for (const n of l) fs.writeFileSync(path.join(d, p, n + '.jpg'), n); }
+  for (const k of ['a', 'b']) { const a = new FolderAdapter(path.join(d, k)), s = await eng.scan(k, a); await eng.import(k, a, s.items.map(i => i.id)); } await lib.whenIdle(); const two = lib.person({ name: 'Two' }); lib.setOwner('b', two);
+  assert.deepEqual(lib.db.all('SELECT name n,profile_id p FROM media ORDER BY name').map(x => [x.n, x.p]), [['both.jpg', 1], ['x.jpg', 1], ['y.jpg', two]]); assert.ok((await eng.scan('b', new FolderAdapter(path.join(d, 'b')))).items.every(i => i.state === 'safe'), 'nothing is copied again');
+});
+test('an older library is upgraded and a copy of its index is kept', async t => {
+  const d = mk(t), v = path.join(d, '.vault'); fs.mkdirSync(v); const db = new DatabaseSync(path.join(v, 'library.db')); db.exec(MIGRATIONS[0]); db.exec("PRAGMA user_version=1; INSERT INTO media(profile_id,rel_path,name,kind,size,hash,taken_at,date_source,imported_at,thumb) VALUES(1,'me\\a.jpg','a.jpg','photo',1,'h','2020-01-01T00:00:00','x','x',2); INSERT INTO phone_items(profile_id,device,path,size,mtime,media_id) VALUES(1,'S','a.jpg',1,'x',1)"); db.close();
+  const lib = new Library(d); assert.equal(lib.timeline().length, 1); assert.deepEqual(lib.phones().map(p => [p.device, p.profile_id, p.plan]), [['S', 1, null]]); await lib.close(); const old = new DatabaseSync(path.join(v, 'library-before-v4.db'), { readOnly: true }); assert.equal(old.prepare('PRAGMA user_version').get().user_version, 1); assert.equal(old.prepare('SELECT COUNT(*) n FROM media').get().n, 1); old.close();
+});

@@ -1,0 +1,50 @@
+// Draws a board: a background and a list of things on it. One slide, a whole carousel or a video frame all come through here.
+import { shape, surface, shadow, sticker, LONG, SHAPES, ringOfPearls, fibre, fade, lum, clamp } from './art.js';
+export const FONTS = { Display: ['Bricolage', 700], Text: ['Hanken', 500], Bodoni: ['Bodoni', 400], BodoniI: ['Bodoni italic', 700], Gloock: ['Gloock', 400], Script: ['Signature', 400], Reenie: ['Pen', 400], Elite: ['Typewriter', 400], Bagel: ['Chunky', 400], Shrik: ['Retro', 400], SixCaps: ['Tall', 400], VT: ['Digital', 400] };
+export const loadFonts = () => Promise.all([...Object.entries(FONTS).map(([f, [, w]]) => document.fonts.load(`${w} 40px ${f}`)), document.fonts.load('800 40px Display')]);
+const font = (o, size = o.size) => `${o.weight || FONTS[o.font]?.[1] || 500} ${size}px ${o.font}, Text, sans-serif`;
+let probe; const measure = (o, t, size) => { probe ||= document.createElement('canvas').getContext('2d'); probe.font = font(o, size); if ('letterSpacing' in probe) probe.letterSpacing = (o.track || 0) * size + 'px'; return probe.measureText(t).width; };
+/** Size and lines of a text item, shrunk if it would be wider than `max`. */
+export function textBox(o) { const lines = String(o.t).split('\n'); let size = o.size, w = Math.max(1, ...lines.map(t => measure(o, t, size))); if (o.max && w > o.max) { size *= o.max / w; w = o.max; } const lh = size * (o.lh || 1.02); return { lines, size, lh, w, h: lh * lines.length }; }
+/** The upright box round any item before it is turned; null for things that cannot be picked. */
+export function sizeOf(o) { if (o.k === 'text') { const b = textBox(o); return { w: b.w + b.size * .2, h: b.h }; } if (o.k === 'photo' && o.frame === 'instant') return { w: o.w * 1.12, h: o.h + o.w * .26 }; return { w: o.w, h: o.h }; }
+const long = o => !!o.pts;
+export function hitBoard(b, x, y) {
+  for (let i = b.items.length - 1; i >= 0; i--) { const o = b.items[i]; if (o.lock || long(o)) continue; const s = sizeOf(o), pad = 14, a = -(o.r || 0), dx = x - o.x, dy = y - o.y, u = dx * Math.cos(a) - dy * Math.sin(a), v = dx * Math.sin(a) + dy * Math.cos(a), flat = o.k === 'art' && (o.id === 'tape' || o.id === 'plain') ? .36 : 1; if (Math.abs(u) <= s.w / 2 + pad && Math.abs(v) <= s.h * flat / 2 + pad) return i; } return -1;
+}
+/** Fills the current clip with a photo, panned and zoomed. Tall photos keep their upper part, where faces are. */
+function cover(g, img, w, h, o) { const k = Math.max(w / img.width, h / img.height) * Math.max(1, o.ps || 1), iw = img.width * k, ih = img.height * k, mx = (iw - w) / 2, my = (ih - h) / 2; g.drawImage(img, clamp((o.px || 0) * 1080, -mx, mx) - iw / 2, clamp((o.py || 0) * 1080 + my * .3, -my, my) - ih / 2, iw, ih); }
+function photo(g, o, img, k) {
+  const light = o.shade ?? 1, card = (c, grow) => { g.save(); if (light) shadow(g, 1080, k, light); shape(g, { ...o, seed: (o.seed || 5) + 1 }, grow); g.fillStyle = c; g.fill(); g.restore(); }, m = Math.min(o.w, o.h);
+  if (o.frame === 'instant') { g.save(); shadow(g, 1080, k, light); const p = o.w * .06; g.fillStyle = o.edge || '#FCFAF8'; g.beginPath(); g.roundRect(-o.w / 2 - p, -o.h / 2 - p, o.w + p * 2, o.h + p + o.w * .2, 4); g.fill(); g.restore(); if (o.note) { g.fillStyle = '#3A2F3A'; g.textAlign = 'center'; g.textBaseline = 'middle'; let s = o.w * .13; g.font = `400 ${s}px Reenie, Text`; const w = g.measureText(o.note).width; if (w > o.w) { s *= o.w / w; g.font = `400 ${s}px Reenie, Text`; } g.fillText(o.note, 0, o.h / 2 + o.w * .1); } }
+  else if (o.frame === 'print') card(o.edge || '#FCFAF8', m * .045);
+  else if (o.frame === 'mat') { g.save(); shadow(g, 1080, k, 1.1); g.fillStyle = o.edge || '#2B2226'; const p = m * .15; g.fillRect(-o.w / 2 - p, -o.h / 2 - p, o.w + p * 2, o.h + p * 2); g.restore(); g.fillStyle = '#FFFEFC'; const q = m * .128; g.fillRect(-o.w / 2 - q, -o.h / 2 - q, o.w + q * 2, o.h + q * 2); g.strokeStyle = 'rgba(40,20,30,.2)'; g.lineWidth = 2; g.strokeRect(-o.w / 2 - 3, -o.h / 2 - 3, o.w + 6, o.h + 6); }
+  else if (o.frame === 'lace') { g.save(); shadow(g, 1080, k, light); g.beginPath(); SHAPES.scallop(g, o.w + m * .13, o.h + m * .13, o); g.fillStyle = o.edge || '#FFF8F6'; g.fill(); g.restore(); }
+  else if (o.frame === 'paper') card(o.edge || '#FFFDFA', m * .034);
+  else if (light) card('#2a2028', -1);
+  g.save(); shape(g, o); g.clip(); if (img && o.whole) cover(g, img, o.w + 1, o.h + 1, o); else if (img) cover(g, img, o.w + (o.lean ? Math.max(...o.lean.map(Math.abs)) : m * .08), o.h + m * .08, o); else { g.fillStyle = o.edge ? fade(o.edge, .5) : 'rgba(150,130,145,.35)'; g.fillRect(-o.w, -o.h, o.w * 2, o.h * 2); } g.restore();
+  if (o.frame === 'line') { g.save(); g.translate(m * .035, m * .035); shape(g, o); g.lineWidth = Math.max(3, m * .009); g.strokeStyle = o.edge || '#fff'; g.stroke(); g.restore(); }
+  if (o.frame === 'pearl') { g.save(); shadow(g, 1080, k * .4, 1); ringOfPearls(g, o, m * .036); g.restore(); }
+}
+function sheet(g, o, k) { g.save(); if (o.shade !== 0) shadow(g, 1080, k, o.shade ?? .7); shape(g, o); g.fillStyle = o.c; g.fill(); g.restore(); g.save(); shape(g, o); g.clip(); fibre(g, -o.w, -o.h, o.w * 2, o.h * 2, .16); if (o.lines) { g.strokeStyle = o.lines; g.lineWidth = 2; for (let y = -o.h / 2 + 60; y < o.h / 2; y += 46) { g.beginPath(); g.moveTo(-o.w, y); g.lineTo(o.w, y); g.stroke(); } } g.restore(); if (o.edge) { g.save(); shape(g, { ...o, w: o.w * .93, h: o.h * .93 }); g.setLineDash([10, 9]); g.lineWidth = 3; g.strokeStyle = o.edge; g.stroke(); g.restore(); } }
+function text(g, o, k) {
+  const b = textBox(o), al = o.align || 'center'; g.font = font(o, b.size); if ('letterSpacing' in g) g.letterSpacing = (o.track || 0) * b.size + 'px'; g.textAlign = al; g.textBaseline = 'alphabetic'; if (o.glow) shadow(g, 1080, k, o.glow); const x = al === 'left' ? -b.w / 2 : al === 'right' ? b.w / 2 : 0;
+  b.lines.forEach((t, i) => { const y = -b.h / 2 + b.lh * (i + .5) + b.size * (o.font === 'SixCaps' ? .4 : .33); if (o.line) { g.lineWidth = o.line; g.lineJoin = 'round'; g.strokeStyle = o.c; g.strokeText(t, x, y); } else { if (o.back) { g.lineWidth = b.size * .16; g.lineJoin = 'round'; g.strokeStyle = o.back; g.strokeText(t, x, y); } g.fillStyle = o.c; g.fillText(t, x, y); } }); if ('letterSpacing' in g) g.letterSpacing = '0px';
+}
+let stencil; function glyph(g, o, img, k) {
+  const w = Math.max(1, Math.ceil(o.w * k)), h = Math.max(1, Math.ceil(o.h * k)); stencil ||= document.createElement('canvas'); stencil.width = w; stencil.height = h; const s = stencil.getContext('2d'); s.save(); s.font = `${o.weight || 800} 400px ${o.font || 'Display'}`; const m = s.measureText(o.ch), bw = m.actualBoundingBoxLeft + m.actualBoundingBoxRight, bh = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent; s.scale(w / bw, h / bh); s.fillText(o.ch, m.actualBoundingBoxLeft, m.actualBoundingBoxAscent); s.restore(); s.globalCompositeOperation = 'source-in'; s.save(); s.scale(w / o.w, h / o.h); s.translate(o.w / 2, o.h / 2); if (img) cover(s, img, o.w, o.h, o); else { s.fillStyle = o.edge || '#998'; s.fillRect(-o.w, -o.h, o.w * 2, o.h * 2); } s.restore(); g.drawImage(stencil, -o.w / 2, -o.h / 2, o.w, o.h);
+}
+let tiny; function tray(g, o, k, X) { tiny ||= document.createElement('canvas'); tiny.width = 22; tiny.height = Math.max(4, Math.round(22 * o.h / o.w)); const t = tiny.getContext('2d'); t.drawImage(g.canvas, (o.x - o.w / 2 - X) * k, (o.y - o.h / 2) * k, o.w * k, o.h * k, 0, 0, tiny.width, tiny.height); g.save(); g.beginPath(); g.roundRect(-o.w / 2, -o.h / 2, o.w, o.h, o.rad); g.clip(); g.drawImage(tiny, .5, .5, tiny.width - 1, tiny.height - 1, -o.w / 2, -o.h / 2, o.w, o.h); g.fillStyle = 'rgba(10,8,14,.42)'; g.fillRect(-o.w / 2, -o.h / 2, o.w, o.h); g.restore(); g.strokeStyle = 'rgba(255,255,255,.3)'; g.lineWidth = 2.5; g.beginPath(); g.roundRect(-o.w / 2, -o.h / 2, o.w, o.h, o.rad); g.stroke(); }
+/** Draws one item at its place. `lift` lets the recap videos move it without touching the board. */
+export function item(g, b, o, picture, k, X = 0, w = 1e9, move) {
+  if (long(o)) { LONG[o.k](g, { ...o, k }, (x, r) => x > X - r * 2 && x < X + w + r * 2); return; }
+  const s = o.k === 'text' ? 1e4 : Math.hypot(o.w, o.h) * .8; if (o.x + s < X || o.x - s > X + w) return; const turn = o.r || 0; g.save(); g.translate(o.x + (move?.x || 0), o.y + (move?.y || 0)); g.rotate(turn + (move?.r || 0)); if (move) { g.scale(move.s ?? 1, move.s ?? 1); g.globalAlpha = move.a ?? 1; } if (o.a) g.globalAlpha *= o.a;
+  if (o.k === 'photo') { const img = o.p == null ? null : picture(b.photos[o.p], Math.max(o.w, o.h) * (o.ps || 1)); if (o.shape === 'glyph') glyph(g, o, img, k); else photo(g, o, img, k); } else if (o.k === 'art') { if (o.shade) shadow(g, 1080, k, o.shade); sticker(g, o); } else if (o.k === 'text') text(g, o, k); else if (o.k === 'sheet') sheet(g, o, k); else if (o.k === 'tray') tray(g, o, k, X);
+  g.restore();
+}
+/** Paints the part of a board from x, `w` wide. `chosen` marks one item, `cuts` shows where the slides are cut. */
+export function paintBoard(g, b, picture, { x = 0, w = b.W, scale = 1, chosen = -1, mark = '#fff', cuts = false } = {}) {
+  g.setTransform(scale, 0, 0, scale, -x * scale, 0); g.imageSmoothingQuality = 'high'; g.save(); g.beginPath(); g.rect(x, 0, w, b.H); g.clip(); surface(g, b, x, w); for (const o of b.items) item(g, b, o, picture, scale, x, w); g.restore();
+  if (cuts) { g.strokeStyle = lum(b.bg.c) > 140 ? 'rgba(20,10,20,.42)' : 'rgba(255,255,255,.5)'; g.lineWidth = 1.2 / scale; g.setLineDash([7 / scale, 7 / scale]); for (let i = 1; i < b.slides; i++) if (i * b.W > x && i * b.W < x + w) { g.beginPath(); g.moveTo(i * b.W, 0); g.lineTo(i * b.W, b.H); g.stroke(); } g.setLineDash([]); }
+  const o = b.items[chosen]; if (o) { const s = sizeOf(o); g.save(); g.translate(o.x, o.y); g.rotate(o.r || 0); g.lineWidth = 2.4 / scale; g.strokeStyle = mark; g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = 4; const p = 7 / scale; g.beginPath(); g.roundRect(-s.w / 2 - p, -s.h / 2 - p, s.w + p * 2, s.h + p * 2, 9 / scale); g.stroke(); g.restore(); }
+}

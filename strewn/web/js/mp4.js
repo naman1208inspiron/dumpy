@@ -1,0 +1,26 @@
+// Writes an MP4 file from encoded H.264 pictures and AAC sound. The index comes first, so apps can start playing at once.
+const u8 = (...a) => Uint8Array.from(a), u16 = v => u8(v >> 8 & 255, v & 255), u32 = v => u8(v >>> 24, v >>> 16 & 255, v >>> 8 & 255, v & 255), str = s => Uint8Array.from(s, c => c.charCodeAt(0));
+const join = parts => { let n = 0; for (const p of parts) n += p.length; const o = new Uint8Array(n); n = 0; for (const p of parts) { o.set(p, n); n += p.length; } return o; };
+const box = (name, ...parts) => { const b = join(parts); return join([u32(b.length + 8), str(name), b]); }, full = (name, v, flags, ...p) => box(name, u32(v << 24 | flags), ...p), zeros = n => new Uint8Array(n);
+const MATRIX = join([0x10000, 0, 0, 0, 0x10000, 0, 0, 0, 0x40000000].map(u32));
+/** Runs of equal values as [count, value]. */
+const runs = a => { const o = []; for (const v of a) { const l = o.at(-1); if (l && l[1] === v) l[0]++; else o.push([1, v]); } return o; };
+/** tracks: [{ kind:'video'|'audio', scale, samples:[{data, dur, key}], config, w, h, rate, channels }]. Durations are in track units. */
+export function mp4(tracks) {
+  const SCALE = 1000, total = t => t.samples.reduce((a, s) => a + s.dur, 0), movie = Math.max(...tracks.map(t => Math.round(total(t) / t.scale * SCALE)));
+  // One second of each track in turn, so a player never has to jump far.
+  const order = [], groups = tracks.map(() => []), at = tracks.map(() => [0, 0]); for (let sec = 1; at.some(([i], k) => i < tracks[k].samples.length); sec++) tracks.forEach((t, k) => { const first = at[k][0]; while (at[k][0] < t.samples.length && at[k][1] < sec * t.scale) at[k][1] += t.samples[at[k][0]++].dur; if (at[k][0] > first) { groups[k].push({ n: at[k][0] - first, first }); order.push([k, groups[k].length - 1]); } });
+  const head = offset => { let p = offset; for (const [k, i] of order) { const g = groups[k][i]; g.at = p; for (let s = g.first; s < g.first + g.n; s++) p += tracks[k].samples[s].data.length; } return join([box('ftyp', str('isom'), u32(512), str('isomiso2avc1mp41')), box('moov', full('mvhd', 0, 0, zeros(8), u32(SCALE), u32(movie), u32(0x10000), u16(0x100), zeros(10), MATRIX, zeros(24), u32(tracks.length + 1)), ...tracks.map((t, k) => trak(t, k + 1, groups[k]))), join([u32(p - offset + 8), str('mdat')])]); };
+  const trak = (t, id, g) => { const v = t.kind === 'video', len = total(t); return box('trak', full('tkhd', 0, 3, zeros(8), u32(id), u32(0), u32(Math.round(len / t.scale * SCALE)), zeros(8), u16(0), u16(v ? 0 : 1), u16(v ? 0 : 0x100), u16(0), MATRIX, u32((t.w || 0) * 65536), u32((t.h || 0) * 65536)), box('mdia', full('mdhd', 0, 0, zeros(8), u32(t.scale), u32(len), u16(0x55c4), u16(0)), full('hdlr', 0, 0, u32(0), str(v ? 'vide' : 'soun'), zeros(12), str('Strewn\0')), box('minf', v ? full('vmhd', 0, 1, zeros(8)) : full('smhd', 0, 0, zeros(4)), box('dinf', full('dref', 0, 0, u32(1), full('url ', 0, 1))), box('stbl', full('stsd', 0, 0, u32(1), v ? avc(t) : aac(t)), table('stts', runs(t.samples.map(s => s.dur)).map(([n, d]) => [n, d])), ...(v ? [table('stss', t.samples.map((s, i) => s.key ? [i + 1] : null).filter(Boolean))] : []), table('stsc', runs(g.map(x => x.n)).reduce((a, [n, c]) => (a.push([a.next || 1, c, 1]), a.next = (a.next || 1) + n, a), [])), full('stsz', 0, 0, u32(0), u32(t.samples.length), ...t.samples.map(s => u32(s.data.length))), table('stco', g.map(x => [x.at])))))); };
+  const size = head(0).length; return new Blob([head(size), ...order.flatMap(([k, i]) => tracks[k].samples.slice(groups[k][i].first, groups[k][i].first + groups[k][i].n).map(s => s.data))], { type: 'video/mp4' });
+}
+const table = (name, rows) => full(name, 0, 0, u32(rows.length), ...rows.map(r => join(r.map(u32))));
+const avc = t => box('avc1', zeros(6), u16(1), zeros(16), u16(t.w), u16(t.h), u32(0x480000), u32(0x480000), u32(0), u16(1), zeros(32), u16(24), u16(0xffff), box('avcC', t.config), box('colr', str('nclx'), u16(1), u16(1), u16(1), u8(0)));
+const tag = (id, ...p) => { const b = join(p); return join([u8(id, b.length), b]); };
+const aac = t => box('mp4a', zeros(6), u16(1), zeros(8), u16(t.channels), u16(16), zeros(4), u32(t.rate * 65536), full('esds', 0, 0, tag(3, u16(1), u8(0), tag(4, u8(0x40, 0x15), zeros(3), u32(192000), u32(192000), tag(5, t.config)), tag(6, u8(2)))));
+/** H.264 as Android's own encoder writes it: packets of [kind, bytes] with kind 0 for settings, 1 for a picture, 2 for a full picture. */
+export function fromPhone(packets, dur) {
+  const units = d => { const at = []; for (let i = 0; i + 2 < d.length; i++) if (!d[i] && !d[i + 1] && d[i + 2] === 1) { at.push(i); i += 2; } return at.map((a, n) => { let e = at[n + 1] ?? d.length; if (n + 1 < at.length) while (e > a + 3 && !d[e - 1]) e--; return d.subarray(a + 3, e); }); };
+  const set = packets.filter(p => !p[0]).flatMap(p => units(p[1])), sps = set.find(u => (u[0] & 31) === 7), pps = set.find(u => (u[0] & 31) === 8); if (!sps || !pps) throw new Error('The video could not be made on this phone');
+  return { config: join([u8(1, sps[1], sps[2], sps[3], 255, 225), u16(sps.length), sps, u8(1), u16(pps.length), pps]), samples: packets.filter(p => p[0]).map(([kind, d]) => ({ data: join(units(d).filter(u => ![7, 8, 9].includes(u[0] & 31)).flatMap(u => [u32(u.length), u])), dur, key: kind === 2 })) };
+}

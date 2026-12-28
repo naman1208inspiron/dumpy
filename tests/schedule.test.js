@@ -1,0 +1,12 @@
+const test = require('node:test'), assert = require('node:assert/strict'), { due, clean } = require('../src/main/engine/schedule');
+const at = (d, h, m = 0) => new Date(2026, 11, d, h, m).getTime(); // 24 December 2026 is a Thursday
+test('off never runs, and rubbish settings mean off', () => { for (const p of [null, {}, { mode: 'off' }, { mode: 'x' }]) assert.equal(due(p, { now: at(24, 9) }).due, false); assert.deepEqual(clean({ mode: 'daily', time: '25:99', hours: 5, day: 9 }), { mode: 'daily', hours: 6, time: '21:00', day: 0, charging: false, since: 0 }); });
+test('daily: waits for the time, runs once, then waits for tomorrow', () => {
+  const p = { mode: 'daily', time: '21:00', since: at(24, 10) };
+  assert.deepEqual(due(p, { now: at(24, 20, 59) }), { due: false, next: at(24, 21), late: false, waiting: null });
+  assert.equal(due(p, { now: at(24, 21) }).due, true); const after = due(p, { now: at(24, 21, 30), last: at(24, 21, 1) }); assert.equal(after.due, false); assert.equal(after.next, at(25, 21));
+});
+test('daily: a missed evening is made up for once', () => { const p = { mode: 'daily', time: '21:00' }, r = due(p, { now: at(27, 8), last: at(24, 21, 1) }); assert.equal(r.due, true); assert.equal(r.late, true); assert.equal(due(p, { now: at(27, 9), last: at(27, 8) }).due, false); });
+test('weekly: only on its day, or later if missed', () => { const p = { mode: 'weekly', day: 0, time: '10:00', since: at(24, 9) }; assert.equal(due(p, { now: at(26, 23) }).due, false); assert.equal(due(p, { now: at(26, 23) }).next, at(27, 10)); assert.equal(due(p, { now: at(27, 10) }).due, true); assert.equal(due(p, { now: at(29, 10) }).due, true); assert.equal(due(p, { now: at(29, 10), last: at(27, 10, 5) }).next, at(34, 10)); });
+test('every few hours', () => { const p = { mode: 'hours', hours: 6 }; assert.equal(due(p, { now: at(24, 9) }).due, true); assert.equal(due(p, { now: at(24, 14), last: at(24, 9) }).due, false); assert.equal(due(p, { now: at(24, 15), last: at(24, 9) }).due, true); assert.equal(due(p, { now: at(24, 9), last: at(28, 9) }).due, true); });
+test('new photos, and waiting for the charger', () => { assert.equal(due({ mode: 'new' }, { changed: false }).due, false); assert.equal(due({ mode: 'new' }, { changed: true }).due, true); const r = due({ mode: 'new', charging: true }, { charging: false }); assert.equal(r.due, false); assert.equal(r.waiting, 'charger'); assert.equal(due({ mode: 'new', charging: true }, { charging: true }).due, true); });

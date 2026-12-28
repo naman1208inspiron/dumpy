@@ -1,0 +1,1 @@
+{ "name": "strewn", "version": "0.1.0", "private": true, "type": "module", "scripts": { "test": "node --test test/", "dev": "node dev/server.mjs", "apk": "node android/build.mjs" } }

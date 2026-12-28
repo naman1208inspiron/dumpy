@@ -1,0 +1,88 @@
+{
+  "name": "photo-vault",
+  "productName": "Photo Vault",
+  "version": "0.9.9",
+  "description": "Back up your phone's photos to your laptop, browse them, and safely free up phone space.",
+  "main": "src/main/main.js",
+  "private": true,
+  "license": "MIT",
+  "author": "Dumpy",
+  "scripts": {
+    "dev": "vite build && electron .",
+    "build:ui": "vite build",
+    "build:helper": "powershell -NoProfile -ExecutionPolicy Bypass -File helper/build.ps1",
+    "test": "node --test tests/",
+    "start": "electron .",
+    "dist": "vite build && electron-builder --win",
+    "sample": "node scripts/sample.js",
+    "build:phone": "node phone-app/build.mjs",
+    "build:web": "node web-app/build.mjs"
+  },
+  "dependencies": {
+    "exifr": "^7.1.3",
+    "heic-decode": "^2.1.0",
+    "sharp": "^0.35.6"
+  },
+  "devDependencies": {
+    "@fontsource-variable/bricolage-grotesque": "^5.3.2",
+    "@fontsource-variable/hanken-grotesk": "^5.3.1",
+    "@vitejs/plugin-react": "^6.4.0",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "vite": "^8.4.5"
+  },
+  "build": {
+    "appId": "app.photovault.desktop",
+    "productName": "Dumpy",
+    "directories": {
+      "output": "release-0.9.9"
+    },
+    "files": [
+      "src/main/**",
+      "src/create/host.*",
+      "src/create/choice.js",
+      "src/create/patch.js",
+      "src/name.json",
+      "strewn/web/**",
+      "!strewn/web/sw.js",
+      "dist-ui/**",
+      "build/icon.png",
+      "package.json",
+      "!**/*.map"
+    ],
+    "extraResources": [
+      {
+        "from": "helper/bin",
+        "to": "helper"
+      },
+      {
+        "from": "phone-app/build/Dumpy-Phone.apk",
+        "to": "phone/Dumpy-Phone.apk"
+      }
+    ],
+    "asarUnpack": [
+      "**/node_modules/sharp/**",
+      "**/node_modules/@img/**"
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "build/icon.png",
+      "executableName": "Dumpy"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "Dumpy-Setup-${version}.${ext}",
+      "shortcutName": "Dumpy"
+    },
+    "npmRebuild": false,
+    "electronLanguages": [
+      "en-US"
+    ]
+  }
+}

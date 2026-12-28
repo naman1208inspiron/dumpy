@@ -1,0 +1,3 @@
+// Lays out test photos as a phone would: node dev/real.mjs <pictures> <phone folder>
+import fs from 'node:fs'; import path from 'node:path'; const [, , from, to] = process.argv, f = fs.readdirSync(from).filter(x => fs.statSync(path.join(from, x)).size > 9999).sort((a, b) => parseInt(a) * 7919 % 101 - parseInt(b) * 7919 % 101), pad = n => String(n).padStart(2, '0');
+f.forEach((x, i) => { const t = i < 16 ? new Date(2026, 11, 1 + Math.floor(i * 1.45), 9 + i % 11, i * 7 % 60) : new Date(2026, (i - 16) % 11, 3 + i * 5 % 24, 10 + i % 9, i), o = path.join(to, `IMG_${t.getFullYear()}${pad(t.getMonth() + 1)}${pad(t.getDate())}_${pad(t.getHours())}${pad(t.getMinutes())}${pad(i)}.jpg`); fs.copyFileSync(path.join(from, x), o); fs.utimesSync(o, t, t); });

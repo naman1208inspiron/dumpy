@@ -1,0 +1,18 @@
+/* The browser's own layout on top of the phone's. */
+:root{--in-t:env(safe-area-inset-top,0px);--in-r:env(safe-area-inset-right,0px);--in-b:env(safe-area-inset-bottom,0px);--in-l:env(safe-area-inset-left,0px)}
+.web .tabs{grid-template-columns:repeat(4,1fr)}.web .do{display:flex;gap:10px;flex-wrap:wrap}.maker{position:fixed;inset:0;width:100%;height:100%;border:0;background:#060607;z-index:20}
+.pick{display:grid;gap:10px;margin-top:6px}.dialog .pick{margin-top:18px}.pick .glass{justify-content:center}.ph-grid+.add,.photos .add{margin-left:14px}
+.taking{position:absolute;left:14px;right:14px;bottom:calc(var(--in-b) + 98px);z-index:15;display:flex;align-items:center;gap:14px;padding:12px 12px 12px 18px;border-radius:26px;background:#1a1a1eee;box-shadow:inset 0 0 0 1px #ffffff1f,0 20px 50px -14px #000;overflow:hidden}.taking i{position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--a);transform:scaleX(var(--p));transform-origin:left;transition:transform .3s}.taking p{flex:1}.taking b,.taking span{display:block}.taking span{font-size:14px;color:var(--soft)}
+.steps{margin:6px 0 4px;padding-left:22px;display:grid;gap:12px;line-height:1.4}.steps li::marker{font-weight:700;color:var(--a)}.ready{display:block;max-height:46vh;max-width:100%;margin:14px auto;border-radius:14px}
+.dropping{position:fixed;inset:14px;z-index:30;display:grid;place-items:center;border-radius:30px;background:#060607cc;box-shadow:inset 0 0 0 2px var(--a);pointer-events:none}.dropping b{font:680 34px var(--display)}
+@media(min-width:900px){
+  .web .ph-home{padding:26px 44px 44px;justify-content:flex-start}.web .says{margin:auto 0;max-width:440px}.web .says:before{inset:-140px -170px -140px -44px;background:radial-gradient(closest-side at 38% 50%,#060607e8 45%,transparent)}.web .says h1{font-size:64px}
+  .web .tabs{left:50%;right:auto;bottom:auto;top:20px;translate:-50% 0;display:flex;padding:5px}.web .tabs button{flex-direction:row;gap:9px;padding:9px 17px}.web .tabs button svg{width:18px;height:18px}.web[data-intro=gather] .tabs{translate:-50% -20px}
+  .web .around{padding:22px 44px}.web .gate{right:auto;width:min(560px,50vw);justify-content:center;padding:44px;background:linear-gradient(90deg,#060607d0 55%,transparent)}.web .gate h1{font-size:60px}.web .gate small{text-align:left}.web .gate .big{max-width:380px}.web .gate .plain{max-width:380px}
+  .web .page-of{padding-top:104px;padding-bottom:40px}.web .setup{padding-inline:max(44px,calc(50vw - 340px))}.web .photos{padding:80px 0 0}.web .photos>header{padding-top:14px}
+  .web .dialog{margin:auto;width:460px}.web .toast,.taking{left:50%;right:auto;translate:-50% 0;bottom:28px;min-width:440px}
+}
+.web .cards{overflow-anchor:none}.dropping+.taking{display:none}
+
+.nudge{gap:14px}.nudge span{flex:1}.nudge .no{color:var(--soft);font-weight:500}.gate .steps{margin:0 0 8px;font-size:17px}
+.gate.place small{text-align:left}.wait{display:block;height:4px;border-radius:2px;background:#ffffff1f;overflow:hidden;margin:6px 0 24px}.wait::after{content:'';display:block;width:35%;height:100%;border-radius:2px;background:var(--focus);animation:wait 1.4s ease-in-out infinite alternate}@keyframes wait{to{transform:translateX(186%)}}@media(prefers-reduced-motion:reduce){.wait::after{animation:none;width:100%}}

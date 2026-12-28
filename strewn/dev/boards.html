@@ -1,0 +1,11 @@
+<!doctype html><meta charset="utf-8"><title>Boards</title><link rel="stylesheet" href="/app.css"><style>html,body{overflow:auto!important;user-select:auto}body{background:#333;padding:8px}canvas{display:block;margin:0 0 10px}</style>
+<script type="module">
+import { ALL, build, wants, SIZES } from '/js/boards.js'; import { paintBoard, loadFonts, textBox } from '/js/draw.js'; import { grade } from '/js/art.js'; import { choose, sift, features } from '/js/pick.js';
+const q = new URLSearchParams(location.search), slides = +q.get('n') || 5, size = q.get('size') || 'post', k = +q.get('k') || .22, ids = q.get('ids')?.split(',') || ALL.filter(t => !t.plain).map(t => t.id), title = q.get('title') || 'December';
+const list = (await (await fetch('/phone/list?from=0&to=9e15')).json()).map(([id, t, w, h]) => ({ id, t, w, h, path: 'DCIM/Camera/', name: '', video: false })), pics = new Map(), done = new Map(), c0 = document.createElement('canvas');
+await Promise.all([loadFonts(), ...list.map(async p => { const b = await createImageBitmap(await (await fetch(`/phone/photo?id=${p.id}&s=${k > .4 ? 1000 : 500}`)).blob()); pics.set(p.id, b); })]);
+for (const p of list) { const b = pics.get(p.id), s = 200 / Math.max(b.width, b.height), w = Math.round(b.width * s), h = Math.round(b.height * s); c0.width = w; c0.height = h; const g = c0.getContext('2d', { willReadFrequently: true }); g.drawImage(b, 0, 0, w, h); p.f = features(g.getImageData(0, 0, w, h).data, w, h); } const { good } = sift(list);
+if (slides === 1) document.body.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px';
+for (const id of ids) { const b = build({ id, slides, size, seed: +q.get('seed') || 3, title, sub: '1 to 24 December 2026', photos: choose(good, wants(id, slides, size)) }, i => textBox(i).w), c = document.createElement('canvas'), W = b.W * slides; c.width = W * k; c.height = b.H * k; const t = performance.now(); paintBoard(c.getContext('2d'), b, p => { const key = p.id + b.grade; if (!done.has(key)) done.set(key, grade(pics.get(p.id), b.grade)); return done.get(key); }, { w: W, scale: k, cuts: slides > 1 && !q.has('nocuts') }); c.title = id; document.body.append(c); }
+document.title = 'ready';
+</script>

@@ -1,0 +1,15 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import { build } from 'vite'; import { pathToFileURL } from 'node:url'; import path from 'node:path'; import fs from 'node:fs'; import os from 'node:os';
+const out = fs.mkdtempSync(path.join(process.env.PV_TEST_DIR || os.tmpdir(), 'pvu-'));
+await build({ configFile: false, logLevel: 'error', build: { outDir: out, emptyOutDir: false, minify: false, lib: { entry: 'src/ui/unrolled.js', formats: ['es'], fileName: 'u' } } });
+const U = await import(pathToFileURL(path.join(out, fs.readdirSync(out).find(f => /^u\.m?js$/.test(f)))));
+const row = (id, at, x = {}) => { const r = [id, at, x.video ? 1 : 0, 4, 3, 0, x.dur || 0, x.name || `IMG_${id}.jpg`, x.size || 1000, '#888888', 1, null, 1, 1]; return r; };
+test('the numbers of a year', () => {
+  const list = [row(1, '2026-01-01T09:00:00'), row(2, '2026-01-02T22:00:00'), row(3, '2026-01-02T22:30:00'), row(4, '2026-05-02T10:00:00', { name: 'Screenshot_20260502.png' }), row(5, '2026-06-01T22:00:00', { video: 1, dur: 95, size: 9e8 }), row(6, '2026-06-02T22:10:00', { video: 1, dur: 200, size: 1e8 }), row(7, '2025-06-02T10:00:00')];
+  const s = U.statsOf(list, 2026, [[1, 28.61, 77.21], [2, 28.6, 77.2], [3, 19.08, 72.88]]);
+  assert.equal(s.photos.length, 3); assert.equal(s.videos.length, 2); assert.equal(s.shots.length, 1); assert.equal(s.longest[0], 6); assert.equal(s.biggest[0], 5); assert.equal(s.watch, 295); assert.equal(s.busy.day, '2026-01-02'); assert.equal(s.hour, 22); assert.equal(s.places.length, 2); assert.equal(s.places[0].name, 'Delhi');
+});
+test('a year needs enough photos; early in January the last one counts', () => {
+  const many = y => Array.from({ length: 30 }, (_, i) => row(i, `${y}-03-${String(1 + i % 28).padStart(2, '0')}T10:00:00`));
+  assert.equal(U.yearOf(many(2026), new Date(2026, 11, 31)), 2026); assert.equal(U.yearOf(many(2026), new Date(2027, 0, 2)), 2026); assert.equal(U.yearOf(many(2026).slice(0, 5), new Date(2026, 5, 1)), null);
+});
+test.after(() => fs.rmSync(out, { recursive: true, force: true }));

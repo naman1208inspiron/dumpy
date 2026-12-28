@@ -1,0 +1,6 @@
+// Keeps the app itself on the phone so it opens without internet. Photos are never stored here.
+const NAME = 'strewn-6', FILES = ['./', 'app.css', 'manifest.webmanifest', 'js/app.js', 'js/pick.js', 'js/looks.js', 'js/source.js', 'js/exif.js', 'fonts/display.ttf', 'fonts/text.ttf', 'js/art.js', 'js/engine.js', 'js/store.js', 'js/draw.js', 'js/boards.js', 'js/film.js', 'js/dates.js', 'js/music.js', 'js/mp4.js', 'fonts/bodoni.woff2', 'fonts/bodoni-i.woff2', 'fonts/gloock.woff2', 'fonts/script.woff2', 'fonts/reenie.woff2', 'fonts/elite.woff2', 'fonts/bagel.woff2', 'fonts/shrik.woff2', 'fonts/sixcaps.woff2', 'fonts/vt.woff2', 'icons/180.png', 'icons/192.png', 'icons/512.png'];
+addEventListener('install', e => e.waitUntil(caches.open(NAME).then(c => c.addAll(FILES)).then(() => skipWaiting())));
+addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n !== NAME).map(n => caches.delete(n)))).then(() => clients.claim())));
+// Newest version when online, the kept copy otherwise.
+addEventListener('fetch', e => { const u = new URL(e.request.url); if (e.request.method !== 'GET' || u.origin !== location.origin) return; e.respondWith(fetch(e.request).then(r => { if (r.ok) { const copy = r.clone(); caches.open(NAME).then(c => c.put(e.request, copy)); } return r; }).catch(() => caches.match(e.request, { ignoreSearch: true }))); });

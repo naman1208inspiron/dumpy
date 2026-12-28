@@ -1,0 +1,26 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import * as E from '../web/js/engine.js'; import { film, rowsOf, toShape, within, planCuts, STYLES } from '../web/js/film.js';
+const photos = Array.from({ length: 30 }, (_, i) => ({ id: 'p' + i, w: i % 3 ? 3000 : 4000, h: i % 3 ? 4000 : 3000, s: 2 - Math.abs(i - 17) / 30, t: new Date(2026, i % 12, 1 + i % 28, 9).getTime(), path: 'DCIM/Camera/', name: i + '.jpg', f: { rgb: [150, 90, i * 5], hash: [i * 7919 >>> 0, i * 104729 >>> 0] } }));
+const seen = f => { const out = []; for (let t = 0; t < f.dur; t += .05) for (const n of f.needs(t)) if (!out.includes(n.p)) out.push(n.p); return out; };
+test('every recap tells the time in order, whatever order the photos come in', () => {
+  for (const s of STYLES) for (const year of [true, false]) { const f = film({ style: s.id, photos, year, title: 'x', sub: '', seed: 4, stats: { photos: 1, videos: 0, days: 1 } }), t = f.photos.map(p => p.t); assert.deepEqual(t, [...t].sort((a, b) => a - b), s.id); }
+  const p = E.planRecap(photos, { style: 'flash', kind: 'year' }), t = p.photos.map(x => x.t); assert.deepEqual(t, [...t].sort((a, b) => a - b));
+  const f = film({ style: 'flash', photos, year: true, title: 'x', sub: '', seed: 4, stats: { photos: 1, videos: 0, days: 1 } }), after = []; for (let x = f.beat ? 60 / f.beat * 4 + .01 : 3; x < f.dur; x += .04) for (const n of f.needs(x)) if (after.at(-1) !== n.p && !after.includes(n.p)) after.push(n.p); const m = after.map(x => new Date(x.t).getMonth()); assert.deepEqual(m, [...m].sort((a, b) => a - b)); assert.equal(after.length, 30);
+});
+test('photos the person chose are all in the recap, in every style', () => { for (const s of STYLES) for (const n of [3, 11, 30]) { const f = film({ style: s.id, photos: photos.slice(0, n), year: false, title: 'x', sub: '', seed: 4, stats: { photos: 1, videos: 0, days: 1 } }); assert.equal(new Set(seen(f)).size, n, `${s.id} ${n}`); } });
+test('on the boards, photos land in order and frames take their shape', () => {
+  for (const s of STYLES.filter(s => s.board)) { const f = film({ style: s.id, photos, year: true, title: 'x', sub: '', seed: 4, stats: { photos: 1, videos: 0, days: 1 } }); for (const it of f.board.items.filter(i => i.k === 'photo')) { const p = f.board.photos[it.p]; assert.ok(Math.abs(it.w / it.h - p.w / p.h) < .01, s.id); assert.ok(['rect', 'torn', 'stamp'].includes(it.shape), s.id + it.shape); assert.ok(it.whole); } }
+});
+test('photos side by side keep their shape, stay inside and do not touch', () => {
+  for (const shapes of [[.75], [.75, 1.33], [1.78, 1.78], [.56, .56], [.75, .75, .75], [1.5, .75, 1.5], [.75, 1.33, .75, .56], [3, .4, 1, 1]]) { const b = rowsOf(shapes, 1040, 1670, 14); b.forEach(([x, y, w, h], i) => { assert.ok(Math.abs(w / h - shapes[i]) < 1e-6); assert.ok(x > -1 && y > -1 && x + w < 1041 && y + h < 1671); for (let j = 0; j < i; j++) { const [a, c, d, e] = b[j]; assert.ok(x >= a + d + 13 || a >= x + w + 13 || y >= c + e + 13 || c >= y + h + 13); } }); }
+  assert.deepEqual(within(2, 100, 100), [100, 50]); const it = { x: 500, y: 500, w: 500, h: 700, shape: 'heart', frame: 'pearl' }; toShape(it, { w: 4000, h: 3000 }); assert.equal(it.shape, 'rect'); assert.ok(Math.abs(it.w / it.h - 4 / 3) < 1e-9);
+});
+test('no board puts a four-pointed sparkle on a video', () => { for (const s of STYLES.filter(s => s.board)) { const f = film({ style: s.id, photos, year: true, title: 'x', sub: '', seed: 4, stats: { photos: 1, videos: 0, days: 1 } }); assert.ok(!f.board.items.some(i => ['glint', 'chrome'].includes(i.id || i.art || i.a)), s.id); } });
+test('all good photos fit in a watchable time, and none is lost', () => {
+  const many = n => Array.from({ length: n }, (_, i) => ({ ...photos[i % 30], id: 'm' + i, w: i % 4 ? 3000 : 4000, h: i % 4 ? 4000 : 3000, t: new Date(2026, 0, 1).getTime() + i * 365 * 864e5 / n }));
+  for (const n of [40, 200, 600]) for (const year of [true, false]) { const { cuts, order } = planCuts(many(n), year); assert.equal(new Set(order).size, n); assert.equal(order.length, n); const beats = cuts.reduce((s, c) => s + c.beats, 0); assert.ok(beats < 300, `${n}: ${beats}`); const at = new Map(order.map((p, i) => [p, i])); many(n); [...order].sort((a, b) => a.t - b.t).forEach((p, i) => assert.ok(Math.abs(at.get(p) - i) <= 14, `${n} moved ${at.get(p) - i}`)); }
+});
+test('lying photos share a screen in threes; one left alone gets words', () => {
+  const lie = n => Array.from({ length: n }, (_, i) => ({ ...photos[0], id: 'l' + i, w: 4000, h: 3000, t: 1e12 + i })); assert.deepEqual(planCuts(lie(6), false).cuts.map(c => [c.kind, c.n]), [['many', 3], ['many', 3]]); assert.deepEqual(planCuts(lie(4), false).cuts.map(c => [c.kind, c.n]), [['many', 3], ['words', 1]]);
+  const tall = lie(3).map(p => ({ ...p, w: 3000, h: 4000 })); assert.deepEqual(planCuts(tall, false).cuts.map(c => c.kind), ['one', 'one', 'one']);
+});
+test('the numbers at the end can be left out', () => { const o = { style: 'flash', photos, year: true, title: 'x', sub: '', seed: 4, stats: { photos: 1, videos: 0, days: 1 } }; assert.ok(film({ ...o, numbers: false }).dur < film(o).dur); assert.equal(film({ ...o, dates: 'camera' }).dates, 'camera'); });

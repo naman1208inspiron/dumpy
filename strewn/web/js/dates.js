@@ -1,0 +1,25 @@
+// The ways a recap can say when a photo was taken. Each one draws over the finished picture: d(g, p, { e, from, year, ink }),
+// where e is the time since this photo came up and `ink` is white, or dark on a light page.
+import { clamp } from './art.js';
+import { MONTHS } from './pick.js';
+const W = 1080, H = 1920, TAU = Math.PI * 2, out = t => 1 - (1 - clamp(t, 0, 1)) ** 3, two = n => String(n).padStart(2, '0'), on = p => new Date(p.t);
+const say = (g, t, x, y, font, c, a = 'center') => { g.font = font; g.textAlign = a; g.textBaseline = 'alphabetic'; g.fillStyle = c; g.fillText(t, x, y); }, shade = (g, b = 18, c = 'rgba(0,0,0,.6)', ink = '#FFFFFF') => { g.shadowColor = ink === '#FFFFFF' ? c : 'rgba(255,255,255,.85)'; g.shadowBlur = b; };
+function round(g, x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, h, r); }
+export const DATES = [
+  { id: 'script', name: 'Script', d(g, p, { year, ink }) { const d = on(p); shade(g, 30, undefined, ink); say(g, year ? MONTHS[d.getMonth()] : `${d.getDate()} ${MONTHS[d.getMonth()]}`, W / 2, H * .935, '62px BodoniI', ink); } },
+  // A round postmark with its wavy lines, pressed onto the corner.
+  { id: 'stamp', name: 'Postmark', d(g, p, { e, ink }) { const d = on(p), k = out(e / .16); g.translate(W - 210, 230); g.rotate(-.2); g.scale(1.25 - .25 * k, 1.25 - .25 * k); g.globalAlpha *= k; shade(g, 14, 'rgba(0,0,0,.55)', ink); g.strokeStyle = ink; g.lineWidth = 6; for (const r of [132, 96]) { g.beginPath(); g.arc(0, 0, r, 0, TAU); g.stroke(); } g.lineWidth = 5; for (let i = 0; i < 4; i++) { g.beginPath(); for (let x = 0; x <= 210; x += 6) g[x ? 'lineTo' : 'moveTo'](-138 - x, -54 + i * 36 + Math.sin(x / 17) * 8); g.stroke(); }
+    say(g, String(d.getDate()), 0, 26, '700 74px Text', ink); say(g, String(d.getFullYear()), 0, 66, '600 28px Text', ink); const m = MONTHS[d.getMonth()].toUpperCase(); g.font = '700 27px Text'; g.fillStyle = ink; [...m].forEach((c, i) => { g.save(); g.rotate((i - (m.length - 1) / 2) * .235); g.fillText(c, 0, -105); g.restore(); }); } },
+  // The orange digits a pocket camera burnt into the corner.
+  { id: 'camera', name: 'Camera', d(g, p) { const d = on(p); shade(g, 22, '#FF4A1C'); say(g, `'${two(d.getFullYear() % 100)}  ${d.getMonth() + 1}  ${d.getDate()}`, W - 70, H - 110, '600 58px Text', '#FF8A5C', 'right'); } },
+  // A line through the whole time, with a mark that moves along it.
+  { id: 'line', name: 'Timeline', d(g, p, { from, year, ink }) { const a = new Date(from), d = on(p), many = year ? 12 : new Date(a.getFullYear(), a.getMonth() + 1, 0).getDate(), one = year ? new Date(d.getFullYear(), 0, 1) : new Date(d.getFullYear(), d.getMonth(), 1), end = year ? new Date(d.getFullYear() + 1, 0, 1) : new Date(d.getFullYear(), d.getMonth() + 1, 1), k = clamp((d - one) / (end - one), 0, 1), x0 = 80, w = W - 160, y = H - 96; shade(g, 16, undefined, ink); g.fillStyle = ink + '80'; for (let i = 0; i <= many; i++) { const big = year || i % 5 === 0; g.fillRect(x0 + w * i / many - 1.5, y - (big ? 26 : 14), 3, big ? 26 : 14); } g.fillRect(x0, y - 2, w, 4); g.fillStyle = ink; g.fillRect(x0, y - 4, w * k, 8); g.beginPath(); g.arc(x0 + w * k, y - 1, 15, 0, TAU); g.fill();
+    const t = year ? MONTHS[d.getMonth()] : `${d.getDate()} ${MONTHS[d.getMonth()]}`; g.font = '700 50px Text'; const half = g.measureText(t).width / 2; say(g, t, clamp(x0 + w * k, 80 + half, W - 80 - half), y - 54, '700 50px Text', ink); } },
+  // A page of a tear-off calendar.
+  { id: 'calendar', name: 'Calendar', d(g, p, { e }) { const d = on(p), k = out(e / .2); g.translate(80, 90); shade(g, 34, 'rgba(0,0,0,.5)'); g.fillStyle = '#FFFDFB'; round(g, 0, 0, 210, 236, 22); g.fill(); g.shadowBlur = 0; g.save(); round(g, 0, 0, 210, 236, 22); g.clip(); g.fillStyle = '#C8284E'; g.fillRect(0, 0, 210, 62); g.restore(); say(g, MONTHS[d.getMonth()].slice(0, 3), 105, 44, '700 36px Text', '#fff'); g.save(); g.beginPath(); g.rect(0, 62, 210, 174); g.clip(); say(g, String(d.getDate()), 105, 190 - (1 - k) * 130, '800 130px Text', '#1B0E17'); g.restore(); } },
+  // The month in tall letters up the side.
+  { id: 'side', name: 'Tall', d(g, p, { e, year, ink }) { const d = on(p), t = (year ? MONTHS[d.getMonth()] : `${d.getDate()} ${MONTHS[d.getMonth()]}`).toUpperCase(), k = out(e / .22); g.translate(56, H - 80 + (1 - k) * 60); g.rotate(-Math.PI / 2); g.globalAlpha *= k; shade(g, 26, 'rgba(0,0,0,.5)', ink); g.letterSpacing = '6px'; say(g, t, 0, 128, '170px SixCaps', ink, 'left'); g.letterSpacing = '0px'; } },
+];
+/** What suits a style when nobody has chosen. */
+export const datesFor = style => ({ shutter: 'camera', slices: 'side', pile: 'calendar', reel: 'camera', poster: 'none', posted: 'stamp', diary: 'calendar', roll: 'camera', dark: 'side', cutout: 'side', keepsake: 'stamp', picnic: 'calendar', tunnel: 'script', flash: 'script', lag: 'camera', months: 'none' }[style] || 'line');
+export function drawDate(id, g, p, x) { const s = DATES.find(d => d.id === id); if (!s || !p) return; g.save(); s.d(g, p, x); g.restore(); }
