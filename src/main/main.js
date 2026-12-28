@@ -519,7 +519,7 @@ else {
   app.setAppUserModelId('app.photovault.desktop');
   app.whenReady().then(async () => {
     protocol.handle('vault', handle);
-    session.defaultSession.setPermissionRequestHandler((_w, perm, cb) => cb(perm === 'fullscreen'));
+    session.defaultSession.setPermissionRequestHandler((_w, perm, cb, _d) => cb(perm === 'fullscreen' || perm === 'media' && _d?.mediaTypes?.length === 1 && _d.mediaTypes[0] === 'audio' && /^vault:\/\/create/.test(_d.requestingUrl || '')));
     try { config = JSON.parse(fs.readFileSync(configFile(), 'utf8')); } catch { config = {}; }
     delete config.error;
     if (process.env.PHOTO_VAULT_ROOT) config.root = path.resolve(process.env.PHOTO_VAULT_ROOT);

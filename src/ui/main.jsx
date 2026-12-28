@@ -13,15 +13,19 @@ import { Explore, Opening } from './Living.jsx';
 import { Story } from './Story.jsx';
 import { Share } from './Share.jsx';
 import { Unrolled, yearOf } from './Unrolled.jsx';
+import { Hello, Invite, useInvite } from './Invite.jsx';
 import { name as NAME } from '../name.json';
 import { Clean, Report, usePhone } from './Phone.jsx';
 import { Dock, Stage, useMoments } from './Work.jsx';
 import { Dialog, Icon, MONTHS, Private, Progress, Segments, call, files, num, parts, shortDay, size, thumb, useEvent } from './lib.jsx';
 
+// While a phone is being looked through, Home shows that instead.
+const p0 = app => app.p.scanning && !app.p.items;
 function Welcome({ st, done }) {
+  const [hello, setHello] = useState(!st.root);
   const [path, setPath] = useState(st.root || st.suggest.path), [err, setErr] = useState(st.error || ''), [busy, setBusy] = useState(false);
   const go = async () => { setBusy(true); try { await call('openLibrary', path); done(); } catch (e) { setErr(e.message); setBusy(false); } };
-  return <main className="welcome"><div className="drag" /><Scene items={[]} page="welcome" prefs={st.prefs} arrivals={[]} /><div className="welcome-text"><h1>Keep every photo. Get your phone back.</h1><p>{NAME} copies your phone's photos and videos to this laptop, checks each copy, and then lets you clear them off the phone.</p>
+  return <main className="welcome">{hello && <Hello line="Keep every photo. Get your phone back." onEnd={() => setHello(false)} />}<div className="drag" /><Scene items={[]} page="welcome" prefs={st.prefs} arrivals={[]} /><div className="welcome-text"><h1>Keep every photo. Get your phone back.</h1><p>{NAME} copies your phone's photos and videos to this laptop, checks each copy, and then lets you clear them off the phone.</p>
     <Private lines={[['lock', 'Only between your phone and this laptop', 'Photos travel by cable, or encrypted over your own Wi-Fi.'], ['nocloud', 'No account and no cloud', 'Nobody else can see them, not even the people who made this app.'], ['eyeoff', 'No ads and no tracking', 'It never reports what you do or what you have.']]} />
     <label className="field">Library folder<span><input value={path} onChange={e => setPath(e.target.value)} spellCheck="false" /><button className="btn" onClick={async () => { const f = await call('pickFolder', 'Choose where to keep your library'); if (f) setPath(f); }}>Choose</button></span></label>
     {!st.root && <p className="hint">This drive has {size(st.suggest.free)} free, the most on this laptop.</p>}{err && <p className="warn" role="alert">{err}</p>}<button className="btn primary big" disabled={busy || !path.trim()} onClick={go}>{st.root ? 'Open library' : 'Create library'}</button></div></main>;
@@ -101,7 +105,7 @@ function Studio({ app }) {
   const [low, setLow] = useState(0), [ended, setEnded] = useState(false), [turn, setTurn] = useState(0), open = !!src.current;
   useEffect(() => { if (!open || ended) return; let gone = false; const look = () => call('studio').then(s => { if (gone) return; setLow(s.left < 400 ? Math.max(1, s.left) : 0); if (s.alive === false) { setEnded(true); setBusy(false); if (pageNow.current !== 'create') app.toast('Create stopped because the laptop ran out of memory.'); } }, () => {}); look(); const t = setInterval(look, 2500); return () => { gone = true; clearInterval(t); }; }, [open, ended, turn]);
   if (!open) return null; if (ended) return on ? <div className="studio-ended"><h2>The laptop ran out of memory</h2><p>Windows had to stop Create. Your photos are not affected. Close programs you are not using, browser tabs first, then open it again.</p>{low > 0 && <p className="hint">{low} MB left. Create needs about 400 MB.</p>}<button className="btn primary big" onClick={() => { setEnded(false); setTurn(turn + 1); }}>Open Create again</button></div> : null;
-  return <><iframe key={turn} ref={ref} className="studio" title="Create" src={src.current} data-on={on || undefined} inert={!on} allow="screen-wake-lock" />{on && low > 0 && <p className="low" role="status">Only {low} MB of memory left on this laptop. Close some programs or browser tabs, or Create may stop.</p>}</>;
+  return <><iframe key={turn} ref={ref} className="studio" title="Create" src={src.current} data-on={on || undefined} inert={!on} allow="screen-wake-lock; microphone" />{on && low > 0 && <p className="low" role="status">Only {low} MB of memory left on this laptop. Close some programs or browser tabs, or Create may stop.</p>}</>;
 }
 
 function App() {
@@ -135,7 +139,7 @@ function App() {
   // What the app may show by itself: on the globe, in stories, in the year. Hidden photos stay in Photos.
   // The globe and the stories on Home show everyone, whoever's name is chosen in Photos. Someone who keeps their photos to themselves is left out.
   const world = useMemo(() => { const ok = people.length > 1 && new Set(people.filter(p => p.shared).map(p => p.id)); return items.filter(r => (!ok || ok.has(r[A.person])) && !r[A.hidden] && (alone ? !r[A.folder] && !r[A.undated] : !r[A.undated] || (mix === 'all' && r[A.folder]))); }, [items, people, mix]);
-  const free = useMemo(() => shown.filter(r => !r[A.hidden]), [shown]), year4 = useMemo(() => yearOf(free), [free]), [rolled, setRolled] = useState(null);
+  const free = useMemo(() => shown.filter(r => !r[A.hidden]), [shown]), year4 = useMemo(() => yearOf(free), [free, new Date().getDate()]), [rolled, setRolled] = useState(null);
   const undated = useMemo(() => visible.filter(r => r[A.undated]).sort((a, b) => a[A.from].localeCompare(b[A.from], undefined, { numeric: true }) || a[A.name].localeCompare(b[A.name], undefined, { numeric: true })), [visible]);
   const about = useRef(''), appRef = useRef(), scanRef = useRef(); scanRef.current = scan;
   const toast = (text, undo) => { setNote({ text, undo }); clearTimeout(noteTimer.current); noteTimer.current = setTimeout(() => setNote(null), 6000); };
@@ -184,6 +188,7 @@ function App() {
   useEffect(() => { const f = () => { const d = new Date(), k = (d.getMonth() + 1) * 100 + d.getDate(); globe.current?.party(k === 1231 || k === 101); }; f(); const t = setInterval(f, 30000), u = setTimeout(f, 3000); return () => { clearInterval(t); clearTimeout(u); }; }, []);
   useEffect(() => { if (done?.status === 'done' && done.copied && page === 'backup') { const t = setTimeout(() => globe.current?.cheer(7), 700); return () => clearTimeout(t); } }, [done]);
   const leaveGlobe = () => { exploring.current = false; setExplore(false); setYear(''); };
+  const front = page === 'backup' && !explore && !story && !rolled && !intro && !work && !adding && !setup && !snapping && !folder && !outcome && !sharing && !p0(app) && loaded, [invite, answer] = useInvite({ year: year4, ready: front, home: page === 'backup', prefs, setPrefs: app.setPrefs });
   if (!st) return null; if (!st.ready) return <Welcome st={st} done={start} />;
   const nav = [['backup', 'Home', 'globe'], ['clean', 'Free up space', 'clean'], ['photos', 'Photos', 'photos'], ...(undated.length || page === 'undated' ? [['undated', 'No date', 'undated']] : []), ...(imported.length || page === 'imported' ? [['imported', 'Imported', 'folder']] : []), ['albums', 'Albums', 'album'], ['create', 'Create', 'create'], ['settings', 'Settings', 'settings']];
   const who = people.length > 1 && <div className="who" role="radiogroup" aria-label="Whose photos">{[{ id: 0, name: 'Everyone' }, ...people].map(p => <button key={p.id} role="radio" aria-checked={person === p.id} onClick={() => setPerson(p.id)}>{p.id > 0 && <Face p={p} s={22} />}{p.name}</button>)}</div>;
@@ -203,6 +208,7 @@ function App() {
       {work ? !full && !(page === 'backup' && work.kind === 'backup') && <Dock app={app} work={work} onOpen={() => setFull(true)} /> : app.p.scanning && page !== 'clean' && page !== 'backup' && <Dock app={app} scanning={app.p.scanning} onOpen={() => go('clean')} />}</main>
     {explore && <Explore items={world} year={year} setYear={setYear} busy={!!story} full={explore === 'full'} within={within} gaze={gaze != null ? items.find(r => r[A.id] === gaze) : null} globe={globe} onClose={() => { leaveGlobe(); globe.current?.inside(false); }} />}
     {story && <Story app={app} list={story.list || (explore && year ? world.filter(r => r[A.at].startsWith(year)) : world)} id={story.id} from={story.from} spot={id => { if (story.list) return story.from; globe.current?.hide(id); return globe.current?.spot(id); }} onReady={() => globe.current?.run(false)} onLeave={() => globe.current?.run(true)} onClose={() => { globe.current?.hide(null); setStory(null); }} />}
+    {invite && <Invite kind={invite} year={year4} list={free} onNo={() => answer()} onYes={() => answer(() => invite === 'unrolled' ? setRolled(year4) : app.create('recap:' + year4))} />}
     {rolled && <Unrolled list={free} year={rolled} spots={async y => { const r = await call('spots', y), ok = new Set(free.map(x => x[A.id])); return { ...r, spots: r.spots.filter(x => ok.has(x[0])) }; }} onSave={async (name, how, data) => { try { const f = await call('picture', name, how, data); if (how === 'share') setSharing({ made: [f] }); else toast('Saved in Pictures, Dumpy'); } catch (e) { toast(e.message); } }} onClose={() => setRolled(null)} />}
     {sharing && <Share what={sharing} onClose={() => setSharing(null)} />}
     {adding && <AddPhone app={app} onClose={() => setAdding(false)} onReady={k => { setAdding(false); setSetup(k); }} />}{folder && <ImportFolder app={app} folder={folder} onClose={() => setFolder(null)} onStart={who => app.startImport(who, folder.name)} onClear={() => setClearing(true)} />}{snapping && <SnapImport app={app} onClose={() => setSnapping(false)} onStart={captions => app.startImport(captions, 'Snapchat', true)} onFree={setFreeing} />}{freeing && <SnapFree app={app} who={freeing} onClose={() => setFreeing(null)} onImport={() => setSnapping(true)} />}{outcome?.snap && <Snapped app={app} r={outcome} onClose={() => setOutcome(null)} onFree={setFreeing} />}{outcome && !outcome.snap && <Imported app={app} r={outcome} onClose={() => setOutcome(null)} onClear={() => setClearing(true)} />}{clearing && <Originals app={app} from={clearing === true ? null : clearing} onClose={() => setClearing(false)} />}{dating && <SetDate app={app} {...dating} onClose={() => setDating(null)} />}{setup && <Setup app={app} phoneKey={setup} onClose={() => setSetup(null)} />}{fixing && <Fix app={app} p={fixing} onClose={() => setFixing(null)} />}{cleaned && <Report r={cleaned} onClose={() => setCleaned(null)} />}

@@ -10,6 +10,7 @@ test('the numbers of a year', () => {
 });
 test('a year needs enough photos; early in January the last one counts', () => {
   const many = y => Array.from({ length: 30 }, (_, i) => row(i, `${y}-03-${String(1 + i % 28).padStart(2, '0')}T10:00:00`));
-  assert.equal(U.yearOf(many(2026), new Date(2026, 11, 31)), 2026); assert.equal(U.yearOf(many(2026), new Date(2027, 0, 2)), 2026); assert.equal(U.yearOf(many(2026).slice(0, 5), new Date(2026, 5, 1)), null);
+  assert.equal(U.yearOf(many(2026), new Date(2026, 11, 31)), 2026); assert.equal(U.yearOf(many(2026), new Date(2027, 0, 2)), 2026); assert.equal(U.yearOf(many(2026).slice(0, 5), new Date(2026, 11, 20)), null);
+  for (const [y, m, d, want] of [[2027, 11, 14, null], [2027, 11, 15, 2027], [2028, 0, 31, 2027], [2028, 1, 1, null], [2027, 5, 1, null]]) assert.equal(U.yearOf(many(2027), new Date(y, m, d)), want);
 });
 test.after(() => fs.rmSync(out, { recursive: true, force: true }));

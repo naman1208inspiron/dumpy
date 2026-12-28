@@ -12,7 +12,7 @@ const out = t => 1 - (1 - clamp(t, 0, 1)) ** 3, pop = t => { t = clamp(t, 0, 1);
 // ---- whole photos ----
 // A photo in a recap is never cut or turned: it is shown complete, over a soft copy of itself that fills the screen.
 const soft = new WeakMap(), small = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
-function behind(g, img, a = 1) {
+export function behind(g, img, a = 1) {
   g.save(); g.globalAlpha *= a; if (!img) { g.fillStyle = '#1a1218'; g.fillRect(0, 0, W, H); g.restore(); return; }
   let c = soft.get(img); if (!c) { const t = small(14, 25), k = Math.max(14 / img.width, 25 / img.height), x = t.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(img, (14 - img.width * k) / 2, (25 - img.height * k) / 2, img.width * k, img.height * k); c = small(90, 160); const y = c.getContext('2d'); y.imageSmoothingQuality = 'high'; y.drawImage(t, -4, -7, 98, 174); y.fillStyle = 'rgba(10,5,12,.45)'; y.fillRect(0, 0, 90, 160); soft.set(img, c); }
   g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, W, H); g.restore();
@@ -21,7 +21,7 @@ function behind(g, img, a = 1) {
 export const aspect = (p, img) => p?.w && p?.h ? clamp(p.w / p.h, .3, 4) : img ? clamp(img.width / img.height, .3, 4) : .75;
 /** The largest box of that shape inside w by h. */
 export const within = (a, w, h) => a > w / h ? [w, w / a] : [h * a, h];
-function whole(g, img, x, y, w, h, zoom = 1) { if (!img) { g.fillStyle = 'rgba(255,255,255,.07)'; g.fillRect(x, y, w, h); return; } const [iw, ih] = within(img.width / img.height, w * zoom, h * zoom); g.drawImage(img, x + (w - iw) / 2, y + (h - ih) / 2, iw, ih); }
+export function whole(g, img, x, y, w, h, zoom = 1) { if (!img) { g.fillStyle = 'rgba(255,255,255,.07)'; g.fillRect(x, y, w, h); return; } const [iw, ih] = within(img.width / img.height, w * zoom, h * zoom); g.drawImage(img, x + (w - iw) / 2, y + (h - ih) / 2, iw, ih); }
 /** Places a few photos in rows, in their order, all of them whole and as large as they fit. Returns [x, y, w, h] for each. */
 export function rowsOf(shapes, w, h, gap = 10) {
   let best = null, most = 0; const n = shapes.length;
@@ -31,12 +31,12 @@ export function rowsOf(shapes, w, h, gap = 10) {
     const total = high.reduce((a, b) => a + b, 0) * k + gap * (rows.length - 1); let y = (h - total) / 2; best = []; rows.forEach((r, j) => { const hh = high[j] * k; let x = (w - r.reduce((s, i) => s + shapes[i] * hh, 0) - gap * (r.length - 1)) / 2; for (const i of r) { best[i] = [x, y, shapes[i] * hh, hh]; x += shapes[i] * hh + gap; } y += hh + gap; });
   } return best;
 }
-const words = (g, t, x, y, size, font, c, max, extra = {}) => { const o = { k: 'text', t, x, y, size, font, c, max, r: 0, ...extra }; item(g, {}, o, null, 1, -1e6, 1e9, extra.move); return textBox(o); };
+export const words = (g, t, x, y, size, font, c, max, extra = {}) => { const o = { k: 'text', t, x, y, size, font, c, max, r: 0, ...extra }; item(g, {}, o, null, 1, -1e6, 1e9, extra.move); return textBox(o); };
 /** How many photos suit a recap of this kind. */
 export const plenty = (style, year) => style === 'months' ? 24 : style === 'lag' ? 10 : STYLES.find(s => s.id === style)?.board ? wants(style, year ? 11 : 7, 'story') : year ? 44 : 22;
 
 /** The most photos a recap of this kind can hold and still be worth watching to the end. */
-export const holds = style => STYLES.find(s => s.id === style)?.board ? wants(style, PAGES, 'story') : { tunnel: 150, pile: 600, reel: 500, months: 24, lag: 40 }[style] || 700;
+export const holds = style => STYLES.find(s => s.id === style)?.board ? wants(style, PAGES, 'story') : { vlog: 60, tunnel: 150, pile: 600, reel: 500, months: 24, lag: 40 }[style] || 700;
 // How long the last page stays. Without the numbers it is only a short goodbye.
 const tail = o => o.beat * (o.numbers === false ? 3 : 6), PAGES = 60;
 

@@ -47,6 +47,17 @@ test('the year goes to the phone: all in the list, pictures only of what has lef
   const less = new Set([...here].slice(5)); assert.equal(await giveYear({ line, lib: s.lib, who, here: less, have: m.year, now }), 5); less.add(ids[39]); assert.equal(await giveYear({ line, lib: s.lib, who, here: less, have: '', now }), 0); assert.equal(await s.say('year'), '40 14 40');
   await assert.rejects(line.post('/yearpic?id=../x', Buffer.alloc(200, 255)), /Bad request/); await assert.rejects(line.post('/yearpic?id=7', Buffer.from('not a picture'.repeat(20))), /Bad request/);
 });
+test('the numbers of the year arrive before the pictures, so a phone that leaves early still counts them', { skip }, async t => {
+  const { giveYear } = require('../src/main/year'), s = await setup(t), now = new Date(2026, 11, 27), a = await s.join(), sharp = require('sharp');
+  for (let i = 0; i < 12; i++) { const f = s.file(`IMG_${i}.jpg`, 10, `2026-03-05T06:${10 + i}:08`), when = fs.statSync(f).mtime; fs.writeFileSync(f, await sharp({ create: { width: 800, height: 600, channels: 3, background: { r: i * 20, g: 90, b: 20 } } }).jpeg().toBuffer()); fs.utimesSync(f, when, when); }
+  await s.eng.import('w', a, all(await s.eng.scan('w', a))); await s.lib.whenIdle(); s.lib.db.run("UPDATE media SET date_source='file' WHERE date_source='guess'");
+  let sent = 0, bad = 0; const real = (p, body = '') => a.link.json(p, { method: 'POST', body }), base = { lib: s.lib, who: 1, here: new Set(), now, have: '' };
+  await giveYear({ ...base, line: { post: (p, b) => { if (p.startsWith('/yearpic') && ++sent > 2) throw Object.assign(new Error('gone')); return real(p, b); } } }).catch(() => {});
+  assert.equal((await s.say('year')).split(' ')[0], '12'); const half = (await a.link.json('/watch?seen=-1&wait=0')).year; assert.ok(half);
+  // It is asked again and finishes; one picture the phone refuses does not hold up the rest.
+  assert.equal(await giveYear({ ...base, have: half, line: { post: (p, b) => { if (p.startsWith('/yearpic') && !bad++) throw new Error('refused'); return real(p, b); } } }), 9);
+  const m = (await a.link.json('/watch?seen=-1&wait=0')).year; assert.notEqual(m, half); assert.equal(await giveYear({ ...base, have: m, line: { post: real } }), null);
+});
 test('five wrong codes change the code', { skip }, async t => {
   const s = await setup(t), code = await s.say('code'); for (let i = 0; i < 6; i++) await assert.rejects(pair(s.address, 'AAAAAAAA'), /WRONG_CODE/); await assert.rejects(pair(s.address, code), /WRONG_CODE/);
 });

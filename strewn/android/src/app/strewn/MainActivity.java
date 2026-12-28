@@ -54,10 +54,13 @@ public final class MainActivity extends Activity {
     /** Opens the page. `light` asks it to use less memory. */
     @SuppressLint({ "SetJavaScriptEnabled", "AddJavascriptInterface" })
     private void open(boolean light) {
-        loaded = false; web = new WebView(this); web.setBackgroundColor(Color.BLACK); web.setOverScrollMode(WebView.OVER_SCROLL_NEVER);
+        loaded = false; web = new WebView(this); soft = !light && getIntent().getBooleanExtra("soft", false); web.setBackgroundColor(soft ? 0xFF060607 : Color.BLACK); web.setOverScrollMode(WebView.OVER_SCROLL_NEVER); if (soft) { web.setAlpha(0); web.postDelayed(this::appear, 2500); }
         web.getSettings().setJavaScriptEnabled(true); web.getSettings().setDomStorageEnabled(true); web.getSettings().setAllowFileAccess(false); web.getSettings().setAllowContentAccess(false); web.getSettings().setTextZoom(100); web.getSettings().setMediaPlaybackRequiresUserGesture(false);
-        web.addJavascriptInterface(new Bridge(), "StrewnPhone"); web.setWebViewClient(new Pages()); web.setWebChromeClient(new Picker()); setContentView(web); web.loadUrl(light ? HOME + "?lite=1" : HOME);
+        web.addJavascriptInterface(new Bridge(), "StrewnPhone"); web.setWebViewClient(new Pages()); web.setWebChromeClient(new Picker()); setContentView(web); String a = getIntent().getStringExtra("a"); a = a != null && a.matches("[0-9a-fA-F]{6}") ? "?a=" + a : ""; web.loadUrl(HOME + a + (light ? (a.isEmpty() ? "?" : "&") + "lite=1" : ""));
     }
+    /** Opened as a page of another app of ours: that app stays in sight until this page is painted, then this one fades in over it. */
+    private boolean soft;
+    private void appear() { if (!soft || isDestroyed()) return; soft = false; web.animate().alpha(1).setDuration(240).withEndAction(() -> { if (Build.VERSION.SDK_INT >= 30 && !isDestroyed()) setTranslucent(false); }); }
     @Override protected void onResume() { super.onResume(); web.onResume(); if (loaded && seen) web.evaluateJavascript("window.phoneShown&&phoneShown()", null); seen = true; }
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); }
     @Override protected void onPause() { web.onPause(); super.onPause(); }
@@ -92,6 +95,7 @@ public final class MainActivity extends Activity {
     }
     @Override public void onRequestPermissionsResult(int code, String[] names, int[] results) {
         super.onRequestPermissionsResult(code, names, results);
+        if (code == 3 && voice != null) { android.webkit.PermissionRequest r = voice; voice = null; if (has(Manifest.permission.RECORD_AUDIO)) r.grant(r.getResources()); else r.deny(); return; }
         if (code == 2 && reminding >= 0) { int id = reminding; reminding = -1; boolean ok = Reminder.allowed(this); Reminder.set(this, ok); answer(id, true, ok ? "on" : "blocked"); return; }
         if (code != 1 || asking < 0) return; int id = asking; asking = -1; String now = access();
         // After two refusals Android stops asking, and only the settings page can help.
@@ -140,7 +144,13 @@ public final class MainActivity extends Activity {
 
     // ---- the person's own song ----
     private android.webkit.ValueCallback<Uri[]> song;
+    private android.webkit.PermissionRequest voice;
     private final class Picker extends android.webkit.WebChromeClient {
+        /** Only the microphone, only for this app's own page, and Android asks the person the first time. */
+        @Override public void onPermissionRequest(android.webkit.PermissionRequest r) { runOnUiThread(() -> {
+            boolean mine = java.util.Arrays.equals(r.getResources(), new String[] { android.webkit.PermissionRequest.RESOURCE_AUDIO_CAPTURE }) && HOME.startsWith(r.getOrigin().toString());
+            if (!mine) r.deny(); else if (has(Manifest.permission.RECORD_AUDIO)) r.grant(r.getResources()); else { if (voice != null) voice.deny(); voice = r; requestPermissions(new String[] { Manifest.permission.RECORD_AUDIO }, 3); }
+        }); }
         @Override public boolean onShowFileChooser(WebView v, android.webkit.ValueCallback<Uri[]> to, FileChooserParams p) {
             if (song != null) song.onReceiveValue(null); song = to;
             try { startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("audio/*"), 9); } catch (RuntimeException e) { song = null; to.onReceiveValue(null); } return true;
@@ -163,7 +173,7 @@ public final class MainActivity extends Activity {
 
     private final class Pages extends WebViewClient {
         @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return !HOST.equals(r.getUrl().getHost()); }
-        @Override public void onPageFinished(WebView v, String url) { loaded = true; }
+        @Override public void onPageFinished(WebView v, String url) { loaded = true; if (soft) v.postVisualStateCallback(1, new WebView.VisualStateCallback() { @Override public void onComplete(long id) { appear(); } }); }
         @Override public boolean onRenderProcessGone(WebView v, android.webkit.RenderProcessGoneDetail d) { if (v == web && !isDestroyed()) gone(d); return true; }
         @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
             Uri u = r.getUrl(); if ("blob".equals(u.getScheme()) || "data".equals(u.getScheme())) return null;

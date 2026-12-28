@@ -42,7 +42,7 @@ public final class Reminder extends JobService {
         int hour = LocalTime.now().getHour(); if (hour < 10 || hour > 20 || !on(this)) return;
         LocalDate d = LocalDate.now(); String about, title, text; LocalDate from, to;
         // The year comes first, then the month, then the week, so there is never more than one message on a day.
-        if (d.getMonthValue() == 12 && d.getDayOfMonth() >= 28 || d.getMonthValue() == 1 && d.getDayOfMonth() <= 3) { int y = d.getMonthValue() == 12 ? d.getYear() : d.getYear() - 1; about = "year"; from = LocalDate.of(y, 1, 1); to = from.plusYears(1); title = "Your " + y + " rewind is ready to make"; text = "The best of the year in one video."; }
+        if (d.getMonthValue() == 12 && d.getDayOfMonth() >= 15 || d.getMonthValue() == 1 && d.getDayOfMonth() <= 3) { int y = d.getMonthValue() == 12 ? d.getYear() : d.getYear() - 1; about = "year"; from = LocalDate.of(y, 1, 1); to = from.plusYears(1); title = "Your " + y + " rewind is ready to make"; text = "The best of the year in one video."; }
         else if (d.getDayOfMonth() <= 3) { from = d.withDayOfMonth(1).minusMonths(1); to = from.plusMonths(1); about = "month"; title = "Your " + from.getMonth().getDisplayName(TextStyle.FULL, Locale.ENGLISH) + " rewind is ready to make"; text = "See the month as a video."; }
         else if (d.getDayOfWeek() == DayOfWeek.SUNDAY && hour >= 17 || d.getDayOfWeek() == DayOfWeek.MONDAY) { boolean monday = d.getDayOfWeek() == DayOfWeek.MONDAY; from = monday ? d.minusDays(7) : d.minusDays(6); to = from.plusDays(7); about = "week"; title = "Your week is ready to post"; text = "Turn it into a carousel."; }
         else return;

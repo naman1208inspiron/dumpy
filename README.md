@@ -54,11 +54,15 @@ Pick large, old or recent files, or everything. Bigger tiles are bigger files. A
 
 Turn a month or a year into a video or a carousel. There are 19 styles, with built-in music or your own song.
 
+**Daily vlog:** a day, a weekend or a trip as one film. Photos and videos change on the beat, you can mix your own beat, and you can record your voice over it.
+
+**Stories:** simple pages for every day, birthdays and anniversaries.
+
 <img src="docs/images/rewind.webp" width="900" alt="Three Rewind videos playing side by side in different styles">
 
 ### Your year, unrolled
 
-Your photo year in pictures and numbers, on a strip of film you can share.
+Your photo year in pictures and numbers, on a strip of film you can share. It appears every year from 15 December until the end of January, and stays up to date. The phone also counts photos that are only on your laptop.
 
 <table>
 <tr>
@@ -128,7 +132,7 @@ iPhone support is new and has had little testing. Photos that exist only in iClo
 |---|---|---|---|---|
 | Photo globe, stories and gallery | Yes | Yes | Yes | Yes |
 | Your year, unrolled: your photo year in pictures and numbers | Yes | Yes | Yes | Yes |
-| Rewind videos and carousels, with built-in music or your own song | Yes | Yes | Yes | Yes, music needs version 26 |
+| Rewind videos, daily vlogs, stories and carousels, with built-in music or your own song | Yes | Yes | Yes | Yes, music needs version 26 |
 | Swipe away screenshots, look through big files | Yes | | Yes | |
 | Import folders, with folder names as tags | | Yes | Yes | |
 | Copy your Snapchat Memories, with dates, places and photo captions | | Yes | Yes | |
@@ -161,7 +165,7 @@ Snaps get their date and place back, and photos their text and stickers. On vide
 
 ## Privacy
 
-No account, no ads, no tracking, no cloud. Your photos travel only between your own phone and your own laptop, over an encrypted connection in your home network. On iPhone, iPad and Mac they stay on that device. They leave only when you share them yourself. The apps never report what you do. Only the download page counts visits, without cookies.
+No account, no ads, no tracking, no cloud. Your photos travel only between your own phone and your own laptop, over an encrypted connection in your home network. On iPhone, iPad and Mac they stay on that device. They leave only when you share them yourself. The apps never report what you do. The microphone is used only while you record your voice for a vlog. Only the download page counts visits, without cookies.
 
 ## Something is not working
 

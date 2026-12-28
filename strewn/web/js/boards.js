@@ -2,6 +2,7 @@
 // Rule for all of them: something crosses every cut, one photo leads each page, and there is room to breathe.
 import { random, mix, clamp } from './art.js';
 import { layout, LOOKS } from './looks.js';
+import { CARDS } from './cards.js';
 export const SIZES = { post: { name: 'Post', W: 1080, H: 1350 }, tall: { name: 'Tall', W: 1080, H: 1440 }, story: { name: 'Story', W: 1080, H: 1920 }, square: { name: 'Square', W: 1080, H: 1080 } };
 const U = 1080;
 function kit(o) {
@@ -9,6 +10,8 @@ function kit(o) {
   return { ...o, R, k, items, TW: n * U, j: v => (R() - .5) * 2 * v,
     /** Photo: x in pages, y as a share of the height, w and h as shares of a page width. */
     P: (x, y, w, h, x2 = {}) => put({ k: 'photo', p: null, x: x * U, y: y * H, w: w * U * Math.min(k, 1.12), h: h * U * k, r: 0, shape: 'rect', frame: 'none', seed: 1 + Math.floor(R() * 999), ...x2 }),
+    /** A soft shade over a photo, so words on it can be read: from y, h tall, darkest at the top ('down') or the bottom. */
+    D: (y, h, c, a, to) => put({ k: 'shade', x: o.n * U / 2, y: (y + h / 2) * H, w: o.n * U, h: h * H, c, dark: a, to, lock: true }),
     A: (id, x, y, s, r = 0, c, x2 = {}) => put({ k: 'art', id, x: x * U, y: y * H, w: s * U, h: s * U, r, c, ...x2 }),
     X: (t, x, y, size, f, c, x2 = {}) => t && put({ k: 'text', t, x: x * U, y: y * H, size: size * U, font: f, c, r: 0, ...x2 }),
     S: (x, y, w, h, c, x2 = {}) => put({ k: 'sheet', x: x * U, y: y * H, w: w * U, h: h * U * k, c, r: 0, shape: 'torn', seed: 1 + Math.floor(R() * 999), ...x2 }),
@@ -126,13 +129,14 @@ function fromLook(id, o) {
   const t = L.title, mid = t.align === 'center', size = Math.min(t.h * .66, U * .13), y = t.y * stretch; if (!t.subOnly && o.title) items.push({ k: 'text', role: 'title', t: o.title, x: t.x + t.w / 2, y: y + t.h * .36, size, font: 'Display', c: ink, r: 0, max: t.w, align: mid ? 'center' : 'left', box: t.w }); if (o.sub) items.push({ k: 'text', role: 'sub', t: o.sub, x: t.x + t.w / 2, y: y + t.h * (t.subOnly ? .7 : .86), size: U * .031, font: 'Text', c: ink, a: .75, r: 0, align: mid ? 'center' : 'left', box: t.w });
   return { items, bg: { kind: 'plain', c: '#000000' } };
 }
-export const ALL = [...TEMPLATES.map(t => ({ id: t.id, name: t.name })), ...LOOKS.map(l => ({ ...l, plain: true }))];
-const raw = o => { const t = TEMPLATES.find(t => t.id === o.id), q = kit(o); t.make(q); const end = o.n * U; if (o.n > 1 && o.id !== 'roll') for (const i of q.items) if (i.k === 'photo' && i.x > end - U * .3 && i.x < end + U * .04 && i.x + i.w / 2 > end + U * .03) i.x = end - U * .07 - i.w / 2; const keep = q.items.filter(i => !i.gone), words = i => i.k === 'text' && !i.lock && !i.under; return { t, items: [...keep.filter(i => !words(i)), ...keep.filter(words)] }; };
+const MADE = [...TEMPLATES, ...CARDS];
+export const ALL = [...CARDS.map(t => ({ id: t.id, name: t.name, group: t.group, plain: true })), ...TEMPLATES.map(t => ({ id: t.id, name: t.name })), ...LOOKS.map(l => ({ ...l, plain: true }))];
+const raw = o => { const t = MADE.find(t => t.id === o.id), q = kit(o); t.make(q); for (const i of q.items) if (i.full) { i.y = o.H / 2; i.h = o.H * 1.01; i.w = U * 1.02; i.shade = 0; } else if (i.band) { i.y = (i.band[0] + i.band[1]) / 2 * o.H; i.h = (i.band[1] - i.band[0]) * o.H; i.w = U * 1.02; i.shade = 0; } const end = o.n * U; if (o.n > 1 && o.id !== 'roll') for (const i of q.items) if (i.k === 'photo' && i.x > end - U * .3 && i.x < end + U * .04 && i.x + i.w / 2 > end + U * .03) i.x = end - U * .07 - i.w / 2; const keep = q.items.filter(i => !i.gone), words = i => i.k === 'text' && !i.lock && !i.under; return { t, items: [...keep.filter(i => !words(i)), ...keep.filter(words)] }; };
 /** How many photos a template would like for this many slides. */
-export function wants(id, slides, size) { if (!TEMPLATES.some(t => t.id === id)) return 14; return raw({ id, n: slides, H: SIZES[size].H, seed: 1, title: 'Title', sub: 'Small', ph: 99 }).items.filter(i => i.k === 'photo').length; }
+export function wants(id, slides, size) { if (!MADE.some(t => t.id === id)) return 14; return raw({ id, n: slides, H: SIZES[size].H, seed: 1, title: 'Title', sub: 'Small', ph: 99 }).items.filter(i => i.k === 'photo').length; }
 /** Builds a board. `o`: id, slides, size, seed, title, sub, photos, tint (another background colour). `measure(textItem)` gives a width for left aligned text. */
 export function build(o, measure = () => 0) {
-  const { W, H } = SIZES[o.size]; let items, bg, grade = 'none'; if (TEMPLATES.some(t => t.id === o.id)) {
+  const { W, H } = SIZES[o.size]; let items, bg, grade = 'none'; if (MADE.some(t => t.id === o.id)) {
     const r = raw({ id: o.id, n: o.slides, H, seed: o.seed, title: o.title, sub: o.sub, ph: o.photos.length }); items = r.items; bg = { ...r.t.bg }; grade = r.t.grade; if (o.id === 'haze') bg.tones = tones(o.photos.slice(0, 9)); const slots = items.filter(i => i.k === 'photo'); seat(slots, o.photos); items = items.filter(i => i.k !== 'photo' || i.p != null);
     for (const i of items) if (i.k === 'text') { if (i.t === o.title || lower(i.t) === lower(o.title)) i.role = 'title'; else if (lower(i.t) === lower(o.sub)) i.role = 'sub'; }
   } else { const r = fromLook(o.id, { ...o, W, H }); items = r.items; bg = r.bg; for (const i of items) if (i.box) { if (i.align === 'left') i.x = i.x - i.box / 2 + Math.min(i.box, measure(i)) / 2; delete i.box; } }

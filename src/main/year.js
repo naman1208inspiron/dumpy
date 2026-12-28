@@ -23,9 +23,11 @@ async function small(lib, id, still) {
 /** `have` is the stamp of the list the phone already holds. Returns how many pictures went over, or null when nothing was due. */
 async function giveYear({ line, lib, who, here, have, still = async () => null, stop = () => false, now }) {
   const rows = yearRows(lib, who, here, now), text = rows.map(r => JSON.stringify(r) + '\n'), stamp = sha(text.join('')); if (stamp === have) return null;
-  let part = '', first = 1; const send = async () => { await line.post(`/year?first=${first}`, part); first = 0; part = ''; }; for (const t of text) { if (part.length + t.length > 3e5) await send(); part += t; } await send();
-  const { need } = await line.post('/yearwant', rows.filter(r => r[10]).map(r => r[0]).join('\n')); let n = 0;
-  await Promise.all([0, 1].map(async () => { while (need.length && !stop()) { const id = need.shift(), b = await small(lib, id, still); if (b) { await line.post(`/yearpic?id=${id}`, b); n++; } } }));
-  if (stop()) return n; await line.post(`/yeardone?stamp=${stamp}`); return n;
+  const list = async mark => { let part = '', first = 1; const send = async () => { await line.post(`/year?first=${first}`, part); first = 0; part = ''; }; for (const t of text) { if (part.length + t.length > 3e5) await send(); part += t; } await send(); await line.post(`/yeardone?stamp=${mark}`); };
+  // The numbers first, under a stamp of their own: they are right even if the phone leaves before the last picture. The rest follows next time.
+  const half = sha('half' + stamp); if (have !== half) await list(half);
+  const { need } = await line.post('/yearwant', rows.filter(r => r[10]).map(r => r[0]).join('\n')); let n = 0, bad = 0;
+  await Promise.all([0, 1].map(async () => { while (need.length && !stop()) { const id = need.shift(), b = await small(lib, id, still); if (b) try { await line.post(`/yearpic?id=${id}`, b); n++; } catch (e) { if (++bad > 3) throw e; } } }));
+  if (!stop()) await list(stamp); return n;
 }
 module.exports = { yearRows, giveYear };

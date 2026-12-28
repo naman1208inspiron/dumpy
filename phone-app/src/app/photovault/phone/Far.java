@@ -14,9 +14,9 @@ final class Far implements app.strewn.Library.More {
     Far(Context c) { store = new Store(c); }
 
     private static String head(String hash) { return "l" + hash.substring(0, 8) + "_"; }
-    /** Everything for the page: the laptop's own rows, with ids that are different from the phone's. */
+    /** Everything for the page: the laptop's own rows, with ids that are different from the phone's. A picture that is still on its way counts as none. */
     String rows() {
-        StringBuilder o = new StringBuilder("["); for (Store.Laptop l : store.laptops()) for (String r : store.year(l.hash).rows()) { int c = r.indexOf(','); if (c > 1) o.append(o.length() > 1 ? "," : "").append("[\"").append(head(l.hash)).append(r, 1, c).append('"').append(r, c, r.length()); } return o.append(']').toString();
+        StringBuilder o = new StringBuilder("["); for (Store.Laptop l : store.laptops()) for (String r : store.year(l.hash).rows()) { int c = r.indexOf(','), p = r.lastIndexOf("\",") + 2; if (c > 1 && p > c && !store.year(l.hash).picture(r.substring(1, c)).exists()) r = r.substring(0, p) + '0' + r.substring(p + 1); if (c > 1) o.append(o.length() > 1 ? "," : "").append("[\"").append(head(l.hash)).append(r, 1, c).append('"').append(r, c, r.length()); } return o.append(']').toString();
     }
     @Override public File picture(String id) throws FileNotFoundException {
         if (id != null && id.matches("l[0-9a-f]{8}_\\d{1,15}")) for (Store.Laptop l : store.laptops()) if (id.startsWith(head(l.hash))) { File f = store.year(l.hash).picture(id.substring(10)); if (f.exists()) return f; } throw new FileNotFoundException("No copy here");

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { SaveTo, ScanError, Scanning } from './Phone.jsx';
 import { Reels } from './Living.jsx';
+import { useSettled } from './Invite.jsx';
 import { A } from './Gallery.jsx';
 import { describe } from './Work.jsx';
 import { BackupChoice, WhatEditor, WhenEditor, planText, wants, whatText } from './Plan.jsx';
@@ -115,8 +116,11 @@ function Hero({ app, rows }) {
   else if (late) { h = `${late.name || 'A phone'} needs a backup`; sub = `The last one was ${when(late.last)}.`; act = <button className="btn primary big" onClick={() => app.fix(late)}>See how to fix it</button>; }
   else if (!known.length) { h = 'Waiting for your phone'; sub = `Open ${NAME} on it, or plug it in and unlock it.`; }
   else { h = 'Everything is backed up'; sub = `${num(app.items.length)} photos and videos, last checked ${when(last)}.`; act = <>{free?.free > 1e6 && <button className="btn primary big" onClick={() => { app.setPhone(free.key); app.go('clean'); }}><Icon n="clean" />Free up {size(free.free)}</button>}</>; }
-  const safe = !run && known.length > 0 && !first && !waiting && !late;
-  return <header className="hero"><div className="hero-text"><h1>{safe && <svg className="done-tick" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" /><path d="M12 20.5l5.6 5.6L28.5 14.8" /></svg>}{h}</h1><p role="status">{sub}</p>{run && <div className="hero-progress">{d.value == null ? <div className="sweep" /> : <Progress value={d.value} />}{d.left && <p>{d.left}</p>}</div>}<div className="row">{act}{!run && rows.length > 0 && more}{app.world.length > 11 && <button className="btn ghost big" onClick={app.explore}><Icon n="globe" s={20} />Enter the globe</button>}</div>{scan && !run && <p className="hero-scan">Looking through {app.devices.find(x => x.key === scan.key)?.name || 'the phone'}, {num(scan.count || 0)} found so far.</p>}</div></header>;
+  const safe = !run && known.length > 0 && !first && !waiting && !late, oldest = app.items.findLast?.(r => !r[A.undated])?.[A.at];
+  // After a moment the news makes room for the photos, and the button that goes with it gets small.
+  const settled = useSettled(!run && !first && !late && app.items.length > 0 ? waiting ? 'left' : safe ? 'done' : '' : '');
+  if (settled) { h = `${num(app.items.length)} moments`; sub = oldest ? `Going back to ${MONTHS[+oldest.slice(5, 7) - 1]} ${oldest.slice(0, 4)}.` : 'All on this laptop.'; }
+  return <header className="hero" data-settled={settled || undefined}><div className="hero-text"><h1 key={settled ? 1 : 0}>{safe && !settled && <svg className="done-tick" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" /><path d="M12 20.5l5.6 5.6L28.5 14.8" /></svg>}{h}</h1><p role="status">{sub}</p>{run && <div className="hero-progress">{d.value == null ? <div className="sweep" /> : <Progress value={d.value} />}{d.left && <p>{d.left}</p>}</div>}<div className="row">{act}{!run && rows.length > 0 && more}{app.world.length > 11 && <button className="btn ghost big" onClick={app.explore}><Icon n="globe" s={20} />Enter the globe</button>}</div>{scan && !run && <p className="hero-scan">Looking through {app.devices.find(x => x.key === scan.key)?.name || 'the phone'}, {num(scan.count || 0)} found so far.</p>}</div></header>;
 }
 
 function Details({ app, p }) {
@@ -164,5 +168,5 @@ export function Backup({ app }) {
           <ul className="phones">{rows.map(x => { const s = status(x), on = open === x.key; return <li key={x.key} data-open={on || undefined}><div className="phone-row"><i className="dot" data-tone={TONE[s.tone]} /><div className="phone-name"><b>{x.name || 'Phone'}</b><small>{s.t}</small></div>
             {s.help ? <button className="btn" onClick={() => app.fix(x)}>Fix</button> : x.ready ? <button className="btn" disabled={!!app.job || x.running} onClick={() => app.backup(x.key)}>Back up</button> : null}
             {!x.folder && <button className="ib more" aria-expanded={on} aria-label={`Settings for ${x.name}`} onClick={() => setOpen(on ? null : x.key)}><Icon n="chevron" /></button>}</div>{on && <><p className="hint phone-plan">{whatText(x.what)}{x.other ? `. Also known ${x.other.wifi ? 'over Wi-Fi' : 'by cable'}.` : ''}</p><Details app={app} p={x} /></>}</li>; })}</ul></div>)}
-      {app.year && <button className="roll-card" onClick={() => app.unroll()}><b>{app.year}, unrolled</b><small>Your year in pictures and numbers</small><Icon n="reel" s={26} /></button>}</div></section>;
+      {app.year && <button className="roll-card" data-seen={app.prefs.asked1 === app.year || undefined} onClick={() => app.unroll()}><b>{app.year}, unrolled</b><small>Your year in pictures and numbers</small><Icon n="reel" s={26} /></button>}</div></section>;
 }

@@ -18,7 +18,9 @@ export function placesOf(spots) {
   return [...m.values()].sort((a, b) => b.n - a.n);
 }
 
-export const yearOf = (list, now = new Date()) => { const y = now.getFullYear(), many = x => { let n = 0; for (const r of list) if (r[A.at].startsWith(x) && !r[A.undated] && ++n >= 24) return true; return false; }; return many(y) ? y : many(y - 1) ? y - 1 : null; };
+/** The year to look back on: from 15 December until the end of January, every year. Null for the rest of the year. */
+export const seasonOf = (now = new Date()) => now.getMonth() === 0 ? now.getFullYear() - 1 : now.getMonth() === 11 && now.getDate() >= 15 ? now.getFullYear() : null;
+export const yearOf = (list, now = new Date()) => { const y = seasonOf(now), many = x => { let n = 0; for (const r of list) if (r[A.at].startsWith(x) && !r[A.undated] && ++n >= 24) return true; return false; }; return y && many(y) ? y : null; };
 /** For people who add photos by hand: a few are enough, and any year will do. Answers { year, n }, the newest year that has `need` photos, or else the fullest one. */
 export const fewOf = (list, need) => { const m = new Map(); for (const r of list) if (!r[A.undated]) { const y = +r[A.at].slice(0, 4); m.set(y, (m.get(y) || 0) + 1); } const l = [...m].map(([year, n]) => ({ year, n })).sort((a, b) => b.year - a.year); return l.find(x => x.n >= need) || l.sort((a, b) => b.n - a.n)[0] || null; };
 export function statsOf(list, year, spots = []) {

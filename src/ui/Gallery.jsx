@@ -8,12 +8,12 @@ import { allTags, hasTag, suggest } from './tags.js';
 export { A } from './rows.js'; import { A } from './rows.js';
 const GAP = 4, HEAD = 58, ROW = { day: 210, month: 128, year: 68 };
 
-function layout(list, width, density) {
+function layout(list, width, density, shut) {
   const blocks = [], target = ROW[density]; let top = 0, i = 0; if (width < 100) return { blocks, height: 0 };
   const keyOf = r => density === 'year' ? r[A.at].slice(0, 4) : r[A.rough] === 2 ? r[A.at].slice(0, 4) + '~' : density === 'month' ? r[A.at].slice(0, 7) : r[A.rough] ? r[A.at].slice(0, 7) + '~' : r[A.at].slice(0, 10);
   while (i < list.length) {
     const key = keyOf(list[i]); let end = i; while (end < list.length && keyOf(list[end]) === key) end++;
-    blocks.push({ top, h: HEAD, key, from: i, to: end }); top += HEAD;
+    blocks.push({ top, h: HEAD, key, from: i, to: end }); top += HEAD; if (shut.has(key)) { i = end; continue; }
     while (i < end) {
       const row = []; let sum = 0;
       while (i < end) { const r = Math.min(2.6, Math.max(0.5, list[i][A.w] / list[i][A.h])); row.push([i++, r]); sum += r; if (sum * target + (row.length - 1) * GAP >= width) break; }
@@ -40,7 +40,7 @@ export function Gallery({ app, title, list: source, empty, tools, album, top }) 
   const [q, setQ] = useState(''), [picked, setPicked] = useState([]), tags = useMemo(() => allTags(source), [source]), [kind, setKind] = useState('all'), [density, setDensity] = useState('day'), [sel, setSel] = useState(new Set()), [open, setOpen] = useState(null), [show, setShow] = useState(false), [date, setDate] = useState(null), [scroll, setScroll] = useState(0);
   const [box, s] = useSize(), anchor = useRef(null), jumping = useRef(0), keep = useRef(null);
   const list = useMemo(() => { const w = q.toLowerCase().split(/\s+/).filter(Boolean); return source.filter(r => (kind === 'all' || (kind === 'video') === !!r[A.video]) && picked.every(t => hasTag(r, t)) && (!w.length || (t => w.every(x => t.includes(x)))(text(r)))); }, [source, q, kind, picked]);
-  const L = useMemo(() => layout(list, s.w - 12, density), [list, s.w, density]);
+  const [folded, setFolded] = useState(new Set()), fold = k => setFolded(o => { const c = new Set(o); c.has(k) ? c.delete(k) : c.add(k); return c; }), L = useMemo(() => layout(list, s.w - 12, density, folded), [list, s.w, density, folded]);
   const index = useMemo(() => { const days = new Map(); for (const r of list) { const k = r[A.at].slice(0, 10), e = days.get(k); e ? e.count++ : days.set(k, { count: 1, cover: r[A.id], color: r[A.color], rough: r[A.rough] }); } return { days, sorted: [...days.keys()].reverse() }; }, [list]);
   const at = y => { let lo = 0, hi = L.blocks.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; L.blocks[m].top <= y ? lo = m : hi = m - 1; } return lo; };
   const topOf = useCallback(day => { const n = list.findIndex(r => r[A.at].slice(0, 10) <= day); if (n < 0) return 0; let headTop = 0; for (const b of L.blocks) { if (b.key !== undefined) { headTop = b.top; if (n < b.to && density === 'day') return b.top; } else if (b.items.at(-1).n >= n) return b.items[0].n <= n && density !== 'day' && headTop + HEAD === b.top ? headTop : b.top; } return 0; }, [list, L, density]);
@@ -70,7 +70,7 @@ export function Gallery({ app, title, list: source, empty, tools, album, top }) 
     <button className="btn quiet" aria-label="Slideshow" title="Slideshow" disabled={!list.length} onClick={() => setShow(true)}><Icon n="play" s={18} /><span className="wide">Slideshow</span></button></header>{!q && !picked.length && top}
     <div className="gallery-body"><div className="grid" ref={box} onScroll={onScroll} tabIndex="-1">
       {!list.length ? <div className="empty">{source.length ? <><h2>No matches</h2><p>Try a different name, folder, month or year.</p><button className="btn" onClick={() => { setQ(''); setPicked([]); setKind('all'); }}>Clear search</button></> : empty}</div>
-        : <div style={{ height: L.height, position: 'relative' }}>{vis.map(b => b.key !== undefined ? <div key={'h' + b.key} className="day-head" style={{ top: b.top }}><h2>{head(b.key, density)}</h2><button onClick={() => setSel(o => { const c = new Set(o), g = list.slice(b.from, b.to).map(r => r[A.id]), every = g.every(i => c.has(i)); g.forEach(i => every ? c.delete(i) : c.add(i)); return c; })}>Select {num(b.to - b.from)}</button></div>
+        : <div style={{ height: L.height, position: 'relative' }}>{vis.map(b => b.key !== undefined ? <div key={'h' + b.key} className="day-head" style={{ top: b.top }}><h2><button className="fold-it" aria-expanded={!folded.has(b.key)} title={folded.has(b.key) ? 'Show' : 'Fold away'} onClick={() => fold(b.key)}><Icon n="chevron" s={18} />{head(b.key, density)}</button></h2><button onClick={() => setSel(o => { const c = new Set(o), g = list.slice(b.from, b.to).map(r => r[A.id]), every = g.every(i => c.has(i)); g.forEach(i => every ? c.delete(i) : c.add(i)); return c; })}>Select {num(b.to - b.from)}</button></div>
           : b.items.map(c => { const r = list[c.n]; return <div key={r[A.id]} className="cell" data-sel={sel.has(r[A.id]) || undefined} data-last={last?.id === r[A.id] ? (last.moved ? 'moved' : '') : undefined} style={{ top: b.top, left: c.x, width: c.w, height: c.h }} draggable onDragStart={e => { e.preventDefault(); call('dragOut', sel.has(r[A.id]) ? ids : [r[A.id]]).catch(() => {}); }}>
             <button className="cell-open" onClick={e => click(c.n, e)} style={{ background: r[A.color] || undefined }} aria-label={`${r[A.name]}, ${r[A.undated] ? 'no date' : dateLabel(r[A.at], r[A.rough])}`}>{r[A.thumb] === 1 ? <img src={thumb(r[A.id])} alt="" draggable="false" /> : <small>{r[A.name]}</small>}</button>
             {density !== 'year' && <>{r[A.video] ? <span className="badge"><Icon n="play" s={12} fill />{r[A.dur] ? clock(r[A.dur]) : ''}</span> : r[A.live] ? <span className="badge"><Icon n="live" s={14} /></span> : null}{!!r[A.hidden] && <span className="badge hid" title="Hidden from the globe, stories and videos"><Icon n="eyeoff" s={14} /></span>}{!!r[A.fav] && <span className="badge fav"><Icon n="heart" s={14} fill /></span>}<button className="cell-check" aria-label={`Select ${r[A.name]}`} aria-pressed={sel.has(r[A.id])} onClick={e => pick(c.n, e)}><Icon n="check" s={14} /></button></>}</div>; }))}</div>}

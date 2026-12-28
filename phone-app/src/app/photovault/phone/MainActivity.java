@@ -57,6 +57,8 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); b.putBoolean("asked", asked); b.putBoolean("adding", adding); }
     @Override protected void onStart() { super.onStart(); visible = true; web.onResume(); web.evaluateJavascript("window.away&&window.away(false)", null); ShareService.screen = this::news; if (MediaPhotos.allowed(this) && wanted() && store.on() && ShareService.live == null) ShareService.start(this); news(); }
+    /** Coming back from Create to one of the other pages. */
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); String p = i.getStringExtra("page"); if (p != null && p.matches("[a-z]{1,12}")) web.evaluateJavascript("window.goPage&&window.goPage('" + p + "')", null); }
     @Override protected void onStop() { visible = false; web.onPause(); ShareService.screen = null; ShareService s = ShareService.live; if (s != null && !isChangingConfigurations()) s.server.hideCode(); super.onStop(); }
     @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
     @Override public void onBackPressed() { web.evaluateJavascript("!!(window.back&&window.back())", r -> { if (!"true".equals(r)) moveTaskToBack(true); }); }
@@ -127,7 +129,7 @@ public final class MainActivity extends Activity {
             case "scanned": { ShareService s = ShareService.live; if (s != null && adding) s.server.scanned(arg); break; }
             case "forget": store.forget(arg); break;
             case "prefs": store.prefs(arg); break;
-            case "create": web.evaluateJavascript("window.away&&window.away(true)", null); startActivity(new Intent(this, app.strewn.MainActivity.class).putExtra("without", arg)); break;
+            case "create": web.evaluateJavascript("window.away&&window.away(true)", null); { String[] p = arg.split("\\|", -1); startActivity(new Intent(this, app.strewn.MainActivity.class).putExtra("without", p[0]).putExtra("soft", true).putExtra("a", p.length > 1 ? p[1] : null).putExtra("about", p.length > 2 && !p[2].isEmpty() ? p[2] : null)); overridePendingTransition(0, 0); } break;
             case "bin": case "unbin": case "erase": bin(arg, what); break;
             case "send": try { Uri u = photos.link(arg); startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType(photos.type(arg)).putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), null)); } catch (IOException | RuntimeException e) { /* it is gone */ } break;
             case "picture": picture(arg); break;

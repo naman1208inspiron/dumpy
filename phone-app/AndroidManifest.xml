@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.photovault.phone" android:versionCode="16" android:versionName="0.9.10">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.photovault.phone" android:versionCode="17" android:versionName="0.9.11">
     <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="34" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -20,6 +20,10 @@
     <!-- Only to read the code on the laptop, and only when the person taps Scan. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <!-- Only to add a voice to a vlog, and only when the person taps Record. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <application android:name=".App" android:label="Dumpy" android:icon="@mipmap/icon" android:theme="@style/App" android:allowBackup="false" android:dataExtractionRules="@xml/no_backup" android:usesCleartextTraffic="false" android:hardwareAccelerated="true" android:largeHeap="true">
         <meta-data android:name="android.webkit.WebView.EnableSafeBrowsing" android:value="false" />
         <meta-data android:name="android.webkit.WebView.MetricsOptOut" android:value="true" />
@@ -31,7 +35,7 @@
         <provider android:name=".AppProvider" android:authorities="app.photovault.phone.app" android:exported="false" android:grantUriPermissions="true" />
         <service android:name=".ShareService" android:exported="false" android:foregroundServiceType="connectedDevice" />
         <!-- A process of its own: whatever happens in Create cannot stop a backup. -->
-        <activity android:name="app.strewn.MainActivity" android:process=":create" android:exported="false" android:launchMode="singleTop" android:screenOrientation="portrait" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|uiMode|density|fontScale" />
+        <activity android:name="app.strewn.MainActivity" android:theme="@style/Create" android:process=":create" android:exported="false" android:launchMode="singleTop" android:screenOrientation="portrait" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|uiMode|density|fontScale" />
         <service android:name="app.strewn.Reminder" android:process=":create" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
     </application>
 </manifest>
