@@ -14,8 +14,6 @@ Free. Works offline. No account, no cloud, no ads.
 
 <img src="docs/images/globe.webp" width="900" alt="Dumpy opens: photos fly together into a globe, and you go inside it">
 
-[**Watch the demo video**](docs/dumpy-demo.mp4)
-
 </div>
 
 ## Download
@@ -27,6 +25,12 @@ Free. Works offline. No account, no cloud, no ads.
 | **iPhone, iPad and Mac** | [**Open Dumpy in Safari**](https://dumpyy.vercel.app/) and [install it from there](#install-on-iphone-ipad-or-mac) |
 
 Nothing to build. You can use the Android app alone, the laptop app alone, or both together. All versions are under [Releases](https://github.com/naman1208inspiron/dumpy/releases).
+
+## Dumpy in a minute
+
+<img src="docs/images/demo.webp" width="900" alt="One-minute demo: a full phone, the backup, clearing the phone, the globe, Rewind videos and the year in numbers">
+
+Want the sound? [Download the demo video](https://github.com/naman1208inspiron/dumpy/raw/main/docs/dumpy-demo.mp4) (9 MB).
 
 ## See it
 
