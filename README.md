@@ -44,7 +44,7 @@ Pick large, old or recent files, or everything. Bigger tiles are bigger files. A
 
 <table>
 <tr>
-<td align="center" width="33%"><img src="docs/images/phone-home.jpg" width="260" alt="Phone home screen saying all of it is safe"><br><b>See that everything is safe</b></td>
+<td align="center" width="33%"><img src="docs/images/phone-home.jpg" width="260" alt="Phone home screen saying everything is backed up"><br><b>See that everything is safe</b></td>
 <td align="center" width="33%"><img src="docs/images/phone-inside.webp" width="260" alt="Moving view from inside the photo globe"><br><b>Step inside your photos</b></td>
 <td align="center" width="33%"><img src="docs/images/phone-free.jpg" width="260" alt="Choosing photos to delete from the phone"><br><b>Make room again</b></td>
 </tr>
@@ -147,7 +147,7 @@ Snapchat sends you a copy of your Memories when you ask for one. Dumpy reads it 
 
 1. In Snapchat, open your profile, then the settings wheel, then **My Data**. Turn on **Export your Memories** and **Export JSON Files**, choose all time and send the request.
 2. When Snapchat's email arrives, download every ZIP file on your laptop. The links stop working after a few days.
-3. In Dumpy, open **Settings**, **Snapchat**, **Copy my snaps**, and choose the ZIP files. You do not have to unpack them.
+3. In Dumpy on the laptop, choose **Add photos**, then **Snapchat**, and choose the ZIP files. You do not have to unpack them.
 
 Snaps get their date and place back, and photos their text and stickers. On videos the text and stickers are left out. Dumpy cannot delete anything in Snapchat. It checks its copies and then shows you how to do it yourself.
 

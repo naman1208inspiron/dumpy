@@ -1,6 +1,6 @@
 // Backs phones up by themselves. Decides which phone is due and runs one at a time; the copying itself is the
 // same guarded import a person starts by hand. Nothing here ever deletes anything.
-const { due, clean } = require('./engine/schedule');
+const { due, clean, whatOf } = require('./engine/schedule');
 const MIN = 6e4, DAY = 864e5;
 
 class Auto {
@@ -34,7 +34,7 @@ class Auto {
     const lib = this.lib(); if (!lib) return []; const rows = new Map(lib.phones().map(r => [r.device, r])), here = new Map(this.phones().map(p => [p.key, p]));
     return [...new Set([...rows.keys(), ...here.keys()])].map(key => {
       const r = rows.get(key), p = here.get(key), s = this.state(p || { key }, r);
-      return { key, name: p?.name || r?.name || null, os: p?.os || r?.os || null, wifi: key.startsWith('wifi:'), here: !!p, ready: !!p?.ready, problem: p?.problem || null, person: r?.profile_id ?? 1, plan: r?.plan ? s.plan : null, skip: r?.plan?.skip || [], only: r?.plan?.only || '',
+      return { key, name: p?.name || r?.name || null, os: p?.os || r?.os || null, wifi: key.startsWith('wifi:'), here: !!p, ready: !!p?.ready, problem: p?.problem || null, person: r?.profile_id ?? 1, plan: r?.plan ? s.plan : null, skip: r?.plan?.skip || [], what: whatOf(r?.plan),
         last: r?.last_ok || null, tried: r?.last_try || null, error: r?.error || null, waiting: r?.waiting ?? null, copied: r?.copied || 0, seen: r?.seen || null, next: s.next, late: s.late, hold: s.waiting, held: s.held, running: this.running === key };
     });
   }
@@ -54,7 +54,7 @@ class Auto {
     this.running = null; const t = this.now();
     if (this.lib() !== lib) return this.changed(); // another library was opened meanwhile
     const failed = r.failed?.length || 0, whole = r.status === 'done' && !r.partialScan && !r.failedFolders;
-    if (whole && !failed) { m.fails = 0; m.until = 0; lib.savePhone(p.key, { last_ok: began, mark, error: null, copied: r.copied || 0, waiting: r.later || 0, warned: null }); }
+    if (whole && !failed) { m.fails = 0; m.until = 0; lib.savePhone(p.key, { last_ok: began, mark, error: null, copied: r.copied || 0, waiting: 0, warned: null }); }
     else if (r.status === 'paused' || r.error === 'STOPPED') m.until = t + 60 * MIN; // the person stopped it; leave them in peace for a while
     else if (r.error === 'BUSY') m.until = t + MIN;
     else { m.fails++; m.gone = r.error === 'DEVICE_GONE'; m.until = t + [5, 15, 60][Math.min(m.fails, 3) - 1] * MIN; lib.savePhone(p.key, { error: r.error || (failed ? `${failed} ${failed === 1 ? 'file' : 'files'} could not be copied` : 'Some folders on the phone could not be read'), ...(r.left != null && { waiting: r.left }) }); }

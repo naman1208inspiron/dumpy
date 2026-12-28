@@ -4,6 +4,7 @@ const crypto = require('node:crypto');
 const { hashFile, exists, now } = require('./library');
 const { kindOf } = require('./metadata');
 const { pickDate } = require('./dates');
+const { whatOf, wants } = require('./schedule');
 
 const MB = 1 << 20;
 const idOf = f => crypto.createHash('sha1').update(f.path).digest('hex').slice(0, 16);
@@ -34,8 +35,8 @@ class PhoneEngine {
   constructor(library, emit = () => {}) { this.lib = library; this.emit = emit; this.scans = new Map(); this.live = new Map(); this.scanned = new Map(); this.large = { video: 50e6, photo: 8e6, huge: 1e9 }; }
   // Long videos and large photos fill a phone, so they are copied first.
   heavy(p) { return p.size >= this.large[kindOf(p.name) === 'video' ? 'video' : 'photo']; }
-  // The person asked for only the large files for now.
-  onlyLarge(device) { return this.lib.phone(device)?.plan?.only === 'big'; }
+  // Photos, videos or only big videos: what the person wants from this phone. A Live Photo counts as a photo, with its motion.
+  chosen(device) { const what = whatOf(this.lib.phone(device)?.plan); return what === 'all' ? null : i => wants(what, i.kind, i.size); }
 
   // The files are also published one by one in this.live, so copying can start before the scan has finished.
   async scan(device, adapter, signal) {
@@ -161,7 +162,6 @@ class PhoneEngine {
   }
   // Folders the person chose to leave out of backups of this phone.
   skips(device) { return new Set(this.lib.phone(device)?.plan?.skip || []); }
-  // Everything that still has to be copied, and with `all` also what the person put off.
   /** Which new files of a folder the library already has under another name or in another folder, for each person: { id: { photos, videos, bytes } }. */
   async owned(device, adapter, { signal, onProgress } = {}) {
     const have = new Map(), sizes = new Set(); for (const m of this.lib.db.all('SELECT profile_id who,size,hash,rel_path FROM media')) { sizes.add(m.size); const l = have.get(m.hash); l ? l.push(m) : have.set(m.hash, [m]); }
@@ -173,7 +173,7 @@ class PhoneEngine {
     }
     return out;
   }
-  fresh(device, all) { const s = [...this.current(device).values()], skip = this.skips(device), big = !all && this.onlyLarge(device); this.refresh(device, s); return s.filter(i => i.state === 'new' && !skip.has(i.folder) && (!big || i.parts.some(p => this.heavy(p)))).map(i => i.id); }
+  fresh(device) { const s = [...this.current(device).values()], skip = this.skips(device), want = this.chosen(device); this.refresh(device, s); return s.filter(i => i.state === 'new' && !skip.has(i.folder) && (!want || want(i))).map(i => i.id); }
   async folders(device) {
     if (!this.scans.has(device) && !await this.remembered(device)) return []; const all = [...this.scans.get(device).values()], m = new Map(); this.refresh(device, all);
     for (const i of all) { const f = m.get(i.folder) || { name: i.folder, count: 0, bytes: 0, fresh: 0 }; f.count++; f.bytes += i.size; if (i.state === 'new') f.fresh++; m.set(i.folder, f); }
@@ -186,20 +186,21 @@ class PhoneEngine {
   // The next file comes over the cable while the previous one is being checked on disk.
   async import(device, adapter, ids, { label, signal, restore = false, stream = false, loose = false } = {}) {
     const live = stream ? this.live.get(device) : null; if (stream && !live) throw new Error('Scan the phone first.');
-    let list = [], seen = 0, skipped = 0, total = 0, totalFiles = 0; const only = !restore && this.onlyLarge(device);
+    let list = [], seen = 0, skipped = 0, total = 0, totalFiles = 0; const want = restore ? null : this.chosen(device);
     // Large files go first. While a scan still runs the largest wait for its end, because one of them can hold up the cable for minutes.
     const line = () => { const l = []; let at = 0; return { put: p => l.push(p), take: () => l[at++], any: () => at < l.length }; }, big = line(), rest = line(), huge = line(), again = line(), first = { files: 0, total: 0 };
     const add = p => { total += p.size; totalFiles++; const h = this.heavy(p); if (h) first.total++; (h && live && !live.done && p.size > this.large.huge ? huge : h ? big : rest).put(p); };
     if (!stream) {
       const scan = this.current(device); list = ids.map(id => scan.get(id)).filter(Boolean); this.refresh(device, list);
-      const todo = list.filter(i => i.state === 'new' || (restore && i.state === 'removed')).filter(i => !only || i.parts.some(p => this.heavy(p))); skipped = list.length - todo.length;
+      const todo = list.filter(i => i.state === 'new' || (restore && i.state === 'removed')).filter(i => !want || want(i)); skipped = list.length - todo.length;
       todo.flatMap(i => i.parts).forEach(add);
       // Files that are here already under another name or folder will not be copied, so they need no room.
       const have = adapter.known ? todo.flatMap(i => i.parts).reduce((n, p) => { const h = adapter.known(p); return n + (h && this.lib.byHash(h, this.lib.who(device)) ? p.size : 0); }, 0) : 0;
       if (await this.room() < total - have) throw new Error('NO_SPACE');
     }
     const skip = this.skips(device), out = p => skip.size && skip.has(path.win32.dirname(p.path.replace(/\//g, '\\')));
-    const absorb = () => { while (live && seen < live.files.length) { const p = live.files[seen++]; if (out(p) || (only && !this.heavy(p))) continue; if (this.link(device, p)) { skipped++; continue; } add(p); } };
+    // A .mov may be half of a Live Photo, which only the finished scan can tell. With a choice made, it waits for that.
+    const absorb = () => { while (live && seen < live.files.length) { const p = live.files[seen++]; if (out(p) || (want && (/\.mov$/i.test(p.name) || !want({ kind: kindOf(p.name), size: p.size })))) continue; if (this.link(device, p)) { skipped++; continue; } add(p); } };
     const next = async () => {
       for (;;) {
         absorb(); const over = !live || live.done, l = over && huge.any() ? huge : big.any() ? big : rest.any() ? rest : over ? again : null; if (l) return l.take() || null;

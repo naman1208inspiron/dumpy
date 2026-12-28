@@ -26,6 +26,8 @@ public final class VaultServer implements Closeable {
         void paired(String laptop, String tokenHash); void forget(String tokenHash);
         /** What the laptop last said about this phone's backup, for the screen. */
         default void status(String hash, Map<String, String> state) { }
+        /** A change of settings that laptop has not picked up yet. It outlives the app, so it can be made while the laptop is away. */
+        default String wish(String hash) { return null; } default void wish(String hash, String value) { }
         /** Photos whose copy that laptop has read back and compared, as "id modified". `all` replaces what was known before. */
         default void got(String hash, boolean all, List<String> photos) { }
         /** How many photos that laptop is known to hold. */
@@ -141,24 +143,26 @@ public final class VaultServer implements Closeable {
     /** Something the laptop should know about has changed. */
     public void ring() { synchronized (bell) { turn++; bell.notifyAll(); } }
     /** Leaves a wish for one laptop. It stays until that laptop says it is taken care of. */
-    public void ask(String laptop, String key, String value) { synchronized (bell) { asks.computeIfAbsent(laptop, k -> new TreeMap<>()).put(key, value); turn++; bell.notifyAll(); } }
+    public void ask(String laptop, String key, String value) { if (key.equals("plan")) { memory.wish(laptop, value); ring(); return; } synchronized (bell) { asks.computeIfAbsent(laptop, k -> new TreeMap<>()).put(key, value); turn++; bell.notifyAll(); } }
     private final Map<String, Long> seen = new ConcurrentHashMap<>();
     /** Whether that laptop has been in touch just now. Its open question lasts up to 50 seconds. */
     public boolean here(String laptop) { Long t = seen.get(laptop); return t != null && System.nanoTime() - t < 65_000_000_000L; }
     /** A wish that the laptop has not picked up yet, or null. */
-    public String asked(String laptop, String key) { synchronized (bell) { return asks.getOrDefault(laptop, Collections.emptyMap()).get(key); } }
+    public String asked(String laptop, String key) { if (key.equals("plan")) return memory.wish(laptop); synchronized (bell) { return asks.getOrDefault(laptop, Collections.emptyMap()).get(key); } }
     private void watch(Request q, String hash, OutputStream out) throws IOException, InterruptedException {
         long seen = q.number("seen"), until = System.nanoTime() + Math.max(0, Math.min(50, q.number("wait"))) * 1_000_000_000L; int n; StringBuilder a = new StringBuilder();
         synchronized (bell) {
             for (long left; turn == seen && (left = (until - System.nanoTime()) / 1_000_000) > 0; ) bell.wait(left);
             n = turn; for (Map.Entry<String, String> e : asks.getOrDefault(hash, Collections.emptyMap()).entrySet()) a.append(a.length() > 0 ? "," : "").append(quote(e.getKey())).append(':').append(quote(e.getValue()));
         }
+        String plan = memory.wish(hash); if (plan != null) a.append(a.length() > 0 ? "," : "").append("\"plan\":").append(quote(plan));
         if (memory.laptop(hash) == null) throw new Refused(401, "UNPAIRED"); String p = photos.problem(), mark = p == null ? photos.mark() : null; Boolean c = photos.charging();
         json(out, "{\"n\":" + n + ",\"name\":" + quote(memory.name()) + ",\"problem\":" + (p == null ? "null" : quote(p)) + ",\"mark\":" + (mark == null ? "null" : quote(mark)) + ",\"charging\":" + c + ",\"got\":" + memory.got(hash) + (memory.year(hash) == null ? "" : ",\"year\":" + quote(memory.year(hash).stamp())) + ",\"asks\":{" + a + "}}");
     }
     private void status(Request q, String hash) throws IOException {
         Map<String, String> m = fields(new String(q.body, StandardCharsets.UTF_8));
         synchronized (bell) { Map<String, String> w = asks.get(hash); if (w != null) for (Map.Entry<String, String> e : m.entrySet()) if (e.getKey().startsWith("done.")) w.remove(e.getKey().substring(5), e.getValue()); }
+        String plan = m.get("done.plan"); if (plan != null && plan.equals(memory.wish(hash))) memory.wish(hash, null);
         m.keySet().removeIf(k -> k.startsWith("done.")); memory.status(hash, m); watcher.changed();
     }
     private void work(int by) { boolean now, before; synchronized (this) { before = busy > 0; busy += by; now = busy > 0; } if (now != before) watcher.working(now); }

@@ -3,18 +3,13 @@ import { SaveTo, ScanError, Scanning } from './Phone.jsx';
 import { Reels } from './Living.jsx';
 import { A } from './Gallery.jsx';
 import { describe } from './Work.jsx';
+import { BackupChoice, WhatEditor, WhenEditor, planText, wants, whatText } from './Plan.jsx';
 import { name as NAME } from '../name.json';
 import { draw, newCode } from './qr.js';
-import { DAYS, Dialog, Icon, MONTHS, Progress, call, daysAgo, explain, files, hour, num, size, thumb, useEvent, when } from './lib.jsx';
+import { Dialog, Icon, MONTHS, Progress, call, daysAgo, explain, files, num, size, thumb, useEvent, when } from './lib.jsx';
 
 export const COLORS = ['#4FC9A4', '#F08A72', '#B79BF0', '#F08FB6', '#A9C267'];
 export const Face = ({ p, s = 40 }) => <span className="face" style={{ background: p?.color || COLORS[((p?.id || 1) - 1) % COLORS.length], width: s, height: s, fontSize: s * .45 }} aria-hidden="true">{(p?.name || '?').trim()[0]?.toUpperCase()}</span>;
-const at = t => { const [h, m] = t.split(':'); return hour(new Date(2000, 0, 1, h, m)); };
-export function planText(plan, wifi = true) {
-  if (!plan || plan.mode === 'off') return 'Only when you press Back up now';
-  const t = plan.mode === 'new' ? wifi ? 'By itself, when there are new photos' : 'By itself, when it is plugged in' : plan.mode === 'hours' ? plan.hours === 1 ? 'Every hour' : `Every ${plan.hours} hours` : plan.mode === 'daily' ? `Every day around ${at(plan.time)}` : `Every ${DAYS[plan.day]} around ${at(plan.time)}`;
-  return plan.charging && wifi ? `${t}, while charging` : t;
-}
 // What to say about one phone. Being away is normal; only days without a backup deserve attention.
 function status(p) {
   if (p.running) return { t: 'Backing up now', tone: 'busy' };
@@ -23,27 +18,12 @@ function status(p) {
   if (!p.last) return { t: p.error ? `Stopped. ${explain(p.error).split('. ')[0].replace(/\.?$/, '.')}` : p.ready ? 'Not backed up yet' : 'Not backed up yet, and away now', tone: p.error ? 'warn' : '' };
   const old = daysAgo(p.last) >= (p.plan?.mode === 'weekly' ? 9 : 3), away = p.ready ? '' : 'Away now. ';
   if (old && p.plan && p.plan.mode !== 'off') return { t: `Not backed up since ${when(p.last).replace(/^on /, '')}`, tone: 'warn', help: true };
-  if (p.only === 'big' && p.waiting) return { t: `Big files copied. ${num(p.waiting)} smaller ones left for later`, tone: 'wait' };
   if (p.error && p.tried > p.last) return { t: `Last try stopped. ${explain(p.error).split('. ')[0].replace(/\.?$/, '.')}`, tone: 'warn' };
   if (p.waiting) return { t: `${away}${files(p.waiting)} waiting`, tone: 'wait' };
   if (p.hold === 'charger') return { t: 'Waits until the phone is charging', tone: 'wait' };
   return { t: `${away}${p.ready ? 'Backed up' : 'Last backup'} ${when(p.last)}`, tone: p.ready ? 'safe' : '' };
 }
 
-export function PlanEditor({ plan, onChange, wifi, name }) {
-  const p = { mode: 'off', hours: 6, time: '21:00', day: 0, charging: false, ...plan }, set = x => onChange({ ...p, ...x });
-  const row = (mode, body) => <label className="plan-row" data-on={p.mode === mode || undefined}><input type="radio" name={name} checked={p.mode === mode} onChange={() => set({ mode })} /><span>{body}</span></label>;
-  const time = mode => <input type="time" aria-label="Time" value={p.time} onChange={e => e.target.value && set({ mode, time: e.target.value })} />;
-  if (!wifi) return <div className="plan">{row('new', 'Each time I plug it in')}{row('off', 'Only when I press Back up now')}</div>;
-  return <div className="plan">
-    {row('new', <>When there are new photos <em>Recommended</em></>)}
-    {row('hours', <>Every <select aria-label="Hours between backups" value={p.hours} onChange={e => set({ mode: 'hours', hours: +e.target.value })}>{[1, 3, 6, 12].map(h => <option key={h} value={h}>{h === 1 ? '1 hour' : `${h} hours`}</option>)}</select></>)}
-    {row('daily', <>Every day around {time('daily')}</>)}
-    {row('weekly', <>Every <select aria-label="Day" value={p.day} onChange={e => set({ mode: 'weekly', day: +e.target.value })}>{DAYS.map((d, i) => <option key={d} value={i}>{d}</option>)}</select> around {time('weekly')}</>)}
-    {row('off', 'Only when I press Back up now')}
-    <label className="toggle"><input type="checkbox" disabled={p.mode === 'off'} checked={p.charging} onChange={e => set({ charging: e.target.checked })} />Only while the phone is charging</label>
-    <p className="hint">Works when the phone and laptop are on the same Wi-Fi. If one is away, the backup runs when both are back.</p></div>;
-}
 // Choose a person who already lives in this library, or add one.
 function Owner({ people, value, onChange }) {
   const fresh = value.id === null;
@@ -54,26 +34,26 @@ function Owner({ people, value, onChange }) {
 // Asked once for each new phone: whose it is, how often, and where copies go.
 export function Setup({ app, phoneKey, onClose }) {
   const p = app.phones.find(x => x.key === phoneKey) || app.devices.find(d => d.key === phoneKey) || {}, wifi = phoneKey.startsWith('wifi:'), folder = phoneKey.startsWith('folder:') && !app.phones.some(x => x.key === phoneKey); // a phone that was paired a moment ago may not be listed yet
-  const [who, setWho] = useState({ id: app.people.length === 1 || !p.person ? app.people[0]?.id ?? 1 : p.person, name: '' }), [plan, setPlan] = useState({ mode: 'new' }), [share, setShare] = useState(null), [stay, setStay] = useState(true), [big, setBig] = useState(false), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
+  const [who, setWho] = useState({ id: app.people.length === 1 || !p.person ? app.people[0]?.id ?? 1 : p.person, name: '' }), [plan, setPlan] = useState({ mode: 'new', what: 'all' }), [share, setShare] = useState(null), [stay, setStay] = useState(true), [step, setStep] = useState(0), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
   const askStay = app.prefs.background === undefined && !folder && plan.mode !== 'off', person = app.people.find(x => x.id === who.id), askShare = !wifi && !folder && (who.id === null || person?.shared === null);
   const go = async e => {
-    e.preventDefault(); setBusy(true); setErr('');
+    e.preventDefault(); if (!folder && !step) return setStep(1); setBusy(true); setErr('');
     try {
       let id = who.id; if (id === null) id = await call('savePerson', { name: who.name, color: COLORS[app.people.length % COLORS.length] }); else if (who.name.trim() && person?.name === 'Me') await call('savePerson', { id, name: who.name });
       if (askShare) await call('share', id, share); if (!folder && p.person !== id) await call('setOwner', phoneKey, id);
-      if (!folder && big) await call('setOnly', phoneKey, true); if (askStay) await app.setPrefs({ background: stay ? 'on' : 'off' }); await app.refreshPeople();
+      if (!folder) await call('setPlan', phoneKey, { mode: 'off', what: plan.what }); /* the first backup already has to know what to leave out */ if (askStay) await app.setPrefs({ background: stay ? 'on' : 'off' }); await app.refreshPeople();
       onClose(); app.begin(phoneKey); if (!folder) await call('setPlan', phoneKey, plan);
     } catch (x) { setErr(x.message); setBusy(false); }
   };
-  return <Dialog title={`Set up ${p.name || 'this phone'}`} onClose={onClose}><form onSubmit={go} className="setup">
-    {!folder && <><h3>Whose phone is this?</h3><Owner people={app.people} value={who} onChange={setWho} />
+  return <Dialog title={step ? 'What should it copy?' : `Set up ${p.name || 'this phone'}`} onClose={onClose}><form onSubmit={go} className="setup">
+    {!folder && !step && <><h3>Whose phone is this?</h3><Owner people={app.people} value={who} onChange={setWho} />
       {who.id === null && wifi && <p className="hint">Their photos stay under their own name until they choose, on their phone, to show them with everyone's.</p>}
       {askShare && <fieldset className="share"><legend>Show these photos together with everyone's?</legend><label><input type="radio" name="share" checked={share === true} onChange={() => setShare(true)} />Yes, together</label><label><input type="radio" name="share" checked={share === false} onChange={() => setShare(false)} />No, only under their name</label><p className="hint">Either way, anyone who uses this laptop can open them.</p></fieldset>}
-      <h3>When should it back up?</h3><PlanEditor plan={plan} onChange={setPlan} wifi={wifi} name="setup-plan" />
-      <h3>What should it copy?</h3><div className="plan"><label className="plan-row" data-on={!big || undefined}><input type="radio" name="what" checked={!big} onChange={() => setBig(false)} /><span>Everything, big files first</span></label><label className="plan-row" data-on={big || undefined}><input type="radio" name="what" checked={big} onChange={() => setBig(true)} /><span>Only big files for now<small>Videos over 50 MB and photos over 8 MB</small></span></label></div>
+      <h3>When should it back up?</h3><WhenEditor plan={plan} onChange={setPlan} wifi={wifi} name="setup-plan" /></>}
+    {!folder && step === 1 && <><WhatEditor plan={plan} onChange={setPlan} name="setup-what" />
       {askStay && <label className="toggle stay"><input type="checkbox" checked={stay} onChange={e => setStay(e.target.checked)} /><span>Keep backing up when this window is closed<small>{NAME} stays next to the clock and starts with Windows. You can change this in Settings.</small></span></label>}</>}
-    <h3>Where should copies go?</h3><SaveTo app={app} need={0} onChanged={async () => {}} />{err && <p className="warn" role="alert">{err}</p>}
-    <div className="dialog-actions pinned"><button type="button" className="btn" onClick={onClose}>Not now</button><button className="btn primary" data-focus disabled={busy || (who.id === null && !who.name.trim()) || (askShare && share === null)}>Start backing up</button></div></form></Dialog>;
+    {(folder || step === 1) && <><h3>Where should copies go?</h3><SaveTo app={app} need={0} onChanged={async () => {}} /></>}{err && <p className="warn" role="alert">{err}</p>}
+    <div className="dialog-actions pinned">{step ? <button type="button" className="btn" onClick={() => setStep(0)}>Back</button> : <button type="button" className="btn" onClick={onClose}>Not now</button>}<button className="btn primary" data-focus disabled={busy || (who.id === null && !who.name.trim()) || (askShare && share === null)}>{folder || step ? 'Start backing up' : 'Next'}</button></div></form></Dialog>;
 }
 
 // The phone scans the code and downloads its app from this laptop.
@@ -103,7 +83,7 @@ export function AddPhone({ app, onClose, onReady }) {
   useEffect(() => { if (!busy) box.current?.focus(); }, [busy, kind]);
   const folder = async () => { try { const k = await call('addFolder'); if (k) { app.setPhone(k); onClose(); } } catch (e) { setErr(e.message); } };
   const one = found?.length === 1 ? found[0] : null, slow = found && !found.length && Date.now() - since > 25000;
-  return <Dialog title="Add a phone" onClose={onClose}>
+  return <Dialog title="Add photos" onClose={onClose}>
     <div className="kinds" role="radiogroup" aria-label="How to connect">{[['wifi', 'wifi', 'Android', 'Over Wi-Fi'], ['cable', 'phone', 'Android', 'By cable'], ['ios', 'phone', 'iPhone', 'By cable'], ['folder', 'folder', 'Folder', 'Or memory card'], ['snap', 'chat', 'Snapchat', 'Memories']].map(([k, i, t, d]) => <button key={k} role="radio" aria-checked={kind === k} onClick={() => { setKind(k); setErr(''); }}><Icon n={i} s={22} /><b>{t}</b><small>{d}</small></button>)}</div>
     {kind === 'wifi' && <form onSubmit={e => { e.preventDefault(); if (letters.length === 8) go(); }}>
       <p className="seek" data-found={(typing && !!one) || undefined} role="status">{typing && one ? <Icon n="check" s={18} /> : <i />}{busy ? 'Connecting' : !typing ? 'Waiting for your phone to scan this' : one ? `Found ${one.name || 'your phone'}. Type the code it shows.` : found?.length > 1 ? 'More than one phone is waiting. Type the address of yours below.' : `Open ${NAME} on the phone. Looking for it on this Wi-Fi.`}</p>
@@ -126,26 +106,27 @@ export function AddPhone({ app, onClose, onReady }) {
 function Hero({ app, rows }) {
   const run = app.work?.kind === 'backup' ? app.work : null, scan = app.p.scanning, d = run ? describe(run) : null, named = p => p.name || 'your phone';
   const ready = rows.filter(p => p.ready), first = ready.find(p => !p.last), wait = ready.filter(p => p.waiting > 0), waiting = wait.reduce((n, p) => n + p.waiting, 0), late = rows.find(p => status(p).help), free = [...ready].sort((a, b) => (b.free || 0) - (a.free || 0))[0], known = rows.filter(p => p.last), last = Math.max(0, ...known.map(p => p.last));
-  let h, sub, act = null; const folder = <button className="btn ghost big" onClick={app.importFolder}><Icon n="folder" s={19} />Import a folder</button>;
+  let h, sub, act = null; const more = <button className="btn ghost big" title="From a phone, a folder or Snapchat" onClick={app.addPhone}><Icon n="plus" s={19} />Add photos</button>;
   if (run) { h = run.folder ? `Importing ${run.folder}` : run.key && rows.find(p => p.key === run.key)?.name ? `Backing up ${rows.find(p => p.key === run.key).name}` : d.title; sub = d.line; act = <><button className="btn ghost big" onClick={app.openWork}><Icon n="expand" s={18} />Watch it arrive</button><button className="btn ghost big" onClick={() => call('stop')}><Icon n="pause" s={18} />Pause</button></>; }
-  else if (!rows.length && app.items.length) { h = 'Your photos are home'; sub = `${num(app.items.length)} photos and videos live on this laptop. Connect a phone to add more.`; act = <><button className="btn primary big" onClick={app.addPhone}><Icon n="plus" />Add a phone</button>{folder}</>; }
-  else if (!rows.length) { h = 'Bring your photos home'; sub = 'Add a phone once. After that it can back itself up whenever it is on your Wi-Fi.'; act = <><button className="btn primary big" onClick={app.addPhone}><Icon n="plus" />Add a phone</button>{folder}</>; }
+  else if (!rows.length && app.items.length) { h = 'Your photos are home'; sub = `${num(app.items.length)} photos and videos live on this laptop. Connect a phone to add more.`; act = <><button className="btn primary big" onClick={app.addPhone}><Icon n="plus" />Add a phone</button><button className="btn ghost big" onClick={app.importFolder}><Icon n="folder" s={19} />A folder</button><button className="btn ghost big" onClick={app.importSnaps}><Icon n="chat" s={19} />Snapchat</button></>; }
+  else if (!rows.length) { h = 'Bring your photos home'; sub = 'Add a phone once. After that it can back itself up whenever it is on your Wi-Fi.'; act = <><button className="btn primary big" onClick={app.addPhone}><Icon n="plus" />Add a phone</button><button className="btn ghost big" onClick={app.importFolder}><Icon n="folder" s={19} />A folder</button><button className="btn ghost big" onClick={app.importSnaps}><Icon n="chat" s={19} />Snapchat</button></>; }
   else if (first) { h = `${first.name || 'Your phone'} is ready`; sub = 'Copy its photos and videos here. Nothing on the phone changes.'; act = <button className="btn primary big" disabled={!!app.job} onClick={() => app.backup(first.key)}><Icon n="backup" />Back up now</button>; }
   else if (waiting) { h = `${files(waiting)} to back up`; sub = wait.length === 1 ? `Waiting on ${named(wait[0])}.` : `Waiting on ${wait.length} phones.`; act = <button className="btn primary big" disabled={!!app.job} onClick={() => app.backup(wait[0].key)}><Icon n="backup" />Back up now</button>; }
   else if (late) { h = `${late.name || 'A phone'} needs a backup`; sub = `The last one was ${when(late.last)}.`; act = <button className="btn primary big" onClick={() => app.fix(late)}>See how to fix it</button>; }
   else if (!known.length) { h = 'Waiting for your phone'; sub = `Open ${NAME} on it, or plug it in and unlock it.`; }
   else { h = 'Everything is backed up'; sub = `${num(app.items.length)} photos and videos, last checked ${when(last)}.`; act = <>{free?.free > 1e6 && <button className="btn primary big" onClick={() => { app.setPhone(free.key); app.go('clean'); }}><Icon n="clean" />Free up {size(free.free)}</button>}</>; }
   const safe = !run && known.length > 0 && !first && !waiting && !late;
-  return <header className="hero"><div className="hero-text"><h1>{safe && <svg className="done-tick" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" /><path d="M12 20.5l5.6 5.6L28.5 14.8" /></svg>}{h}</h1><p role="status">{sub}</p>{run && <div className="hero-progress">{d.value == null ? <div className="sweep" /> : <Progress value={d.value} />}{d.left && <p>{d.left}</p>}</div>}<div className="row">{act}{app.open.length > 11 && <button className="btn ghost big" onClick={app.explore}><Icon n="globe" s={20} />Enter the globe</button>}</div>{scan && !run && <p className="hero-scan">Looking through {app.devices.find(x => x.key === scan.key)?.name || 'the phone'}, {num(scan.count || 0)} found so far.</p>}</div></header>;
+  return <header className="hero"><div className="hero-text"><h1>{safe && <svg className="done-tick" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" /><path d="M12 20.5l5.6 5.6L28.5 14.8" /></svg>}{h}</h1><p role="status">{sub}</p>{run && <div className="hero-progress">{d.value == null ? <div className="sweep" /> : <Progress value={d.value} />}{d.left && <p>{d.left}</p>}</div>}<div className="row">{act}{!run && rows.length > 0 && more}{app.world.length > 11 && <button className="btn ghost big" onClick={app.explore}><Icon n="globe" s={20} />Enter the globe</button>}</div>{scan && !run && <p className="hero-scan">Looking through {app.devices.find(x => x.key === scan.key)?.name || 'the phone'}, {num(scan.count || 0)} found so far.</p>}</div></header>;
 }
 
 function Details({ app, p }) {
-  const [folders, setFolders] = useState(null), [ask, setAsk] = useState(false), person = app.people.find(x => x.id === p.person), [who, setWho] = useState(null); const locked = !!app.job;
+  const [step, setStep] = useState(null), [folders, setFolders] = useState(null), [ask, setAsk] = useState(false), person = app.people.find(x => x.id === p.person), [who, setWho] = useState(null); const locked = !!app.job;
   useEffect(() => { if (p.folder) return; call('phoneFolders', p.key).then(setFolders).catch(() => setFolders([])); }, [p.key, p.last]);
   const run = async (f, m) => { try { await f(); if (m) app.toast(m); } catch (e) { app.toast(e.message); } }, skip = new Set(p.skip || []);
   const setSkip = n => run(async () => { const s = new Set(skip); s.has(n) ? s.delete(n) : s.add(n); await call('setSkip', p.key, [...s]); });
   const move = () => run(async () => { let id = who.id; if (id === null) id = await call('savePerson', { name: who.name, color: COLORS[app.people.length % COLORS.length] }); else if (who.name.trim() && app.people.find(x => x.id === id)?.name === 'Me') await call('savePerson', { id, name: who.name }); if (id !== p.person) await call('setOwner', p.key, id); setWho(null); await app.refreshPeople(); await app.reload(); });
-  return <div className="phone-more"><section><h3>When to back up</h3><PlanEditor plan={p.plan} wifi={p.wifi} name={'plan' + p.key} onChange={x => run(() => call('setPlan', p.key, x))} /><label className="toggle"><input type="checkbox" checked={p.only === 'big'} disabled={locked} onChange={e => run(() => call('setOnly', p.key, e.target.checked))} /><span>Only big files for now<small>Videos over 50 MB and photos over 8 MB</small></span></label></section>
+  return <div className="phone-more"><section><h3>Backup</h3><div className="choice-rows"><div><p><b>When</b><small>{planText(p.plan, p.wifi)}</small></p><button className="btn" disabled={locked} onClick={() => setStep(0)}>Change</button></div><div><p><b>What</b><small>{whatText(p.what)}</small></p><button className="btn" disabled={locked} onClick={() => setStep(1)}>Change</button></div></div>{p.wifi && <p className="hint">The same settings are in the app on the phone. Change them on either one.</p>}
+      {step != null && <BackupChoice plan={{ ...p.plan, what: p.what }} wifi={p.wifi} title={p.name} step={step} onClose={() => setStep(null)} onSave={x => run(() => call('setPlan', p.key, x))} />}</section>
     <section><h3>Whose phone</h3>{who ? <><Owner people={app.people} value={who} onChange={setWho} /><p className="hint">Photos already copied from this phone move along.</p><div className="row"><button className="btn" onClick={() => setWho(null)}>Cancel</button><button className="btn primary" disabled={locked || (who.id === null && !who.name.trim())} onClick={move}>Save</button></div></> : <div className="row whose"><Face p={person} s={28} /><b>{person?.name}</b><button className="btn" disabled={locked} onClick={() => setWho({ id: p.person, name: '' })}>Change</button></div>}
       {person?.shared === null && (p.wifi ? <p className="hint">{person.name} has not chosen yet, on their phone, whether these photos join everyone's.</p> : <label className="toggle"><input type="checkbox" checked={false} onChange={() => run(async () => { await call('share', person.id, true); await app.refreshPeople(); })} />Show with everyone's photos</label>)}
       {folders?.length > 0 && <><h3>Folders to back up</h3><ul className="pick-folders">{folders.map(f => <li key={f.name}><label><input type="checkbox" checked={!skip.has(f.name)} disabled={locked} onChange={() => setSkip(f.name)} /><span title={f.name}>{f.name.split('\\').filter(Boolean).pop()}</span><small>{num(f.count)}, {size(f.bytes)}</small></label></li>)}</ul></>}
@@ -173,15 +154,15 @@ const TONE = { busy: 'busy', warn: 'warn', wait: 'wait', safe: 'safe' };
 export function Backup({ app }) {
   const { p } = app, [open, setOpen] = useState(null), [aside, setAside] = useState(false), small = !!app.prefs.homeSmall;
   // The phone being looked at right now is known better than the last saved numbers.
-  const rows = merge([...app.phones, ...app.devices.filter(d => d.folder && !app.phones.some(x => x.key === d.key)).map(d => ({ ...d, here: true, folder: true }))].filter(x => x.here || x.last || x.plan).map(x => { if (app.work?.kind === 'backup' && app.work.key === x.key) return { ...x, running: true }; if (p.device?.key !== x.key || !p.items || p.old) return x; const s = new Set(x.skip || []), w = p.items.filter(i => i.state === 'new' && !s.has(i.folder)).length, safe = p.items.filter(i => i.state === 'safe'); return { ...x, waiting: w, last: x.last || (x.folder && !w && safe.length ? Date.now() : null), free: x.free || safe.reduce((n, i) => n + i.size, 0) }; })).sort((a, b) => !!status(b).help - !!status(a).help || !!b.ready - !!a.ready);
+  const rows = merge([...app.phones, ...app.devices.filter(d => d.folder && !app.phones.some(x => x.key === d.key)).map(d => ({ ...d, here: true, folder: true }))].filter(x => x.here || x.last || x.plan).map(x => { if (app.work?.kind === 'backup' && app.work.key === x.key) return { ...x, running: true }; if (p.device?.key !== x.key || !p.items || p.old) return x; const s = new Set(x.skip || []), w = p.items.filter(i => i.state === 'new' && !s.has(i.folder) && wants(x.what, i.kind === 'video', i.size)).length, safe = p.items.filter(i => i.state === 'safe'); return { ...x, waiting: w, last: x.last || (x.folder && !w && safe.length ? Date.now() : null), free: x.free || safe.reduce((n, i) => n + i.size, 0) }; })).sort((a, b) => !!status(b).help - !!status(a).help || !!b.ready - !!a.ready);
   if (p.scanning && !p.items && !aside && !app.work) return <Scanning app={app} onMinimise={() => setAside(true)} />;
   const first = rows.map(x => ({ x, s: status(x) })).sort((a, b) => ['warn', 'busy', 'wait', 'safe', ''].indexOf(a.s.tone) - ['warn', 'busy', 'wait', 'safe', ''].indexOf(b.s.tone))[0], fold = <button className="ib fold" aria-expanded={!small} aria-label={small ? 'Show the panel' : 'Minimise the panel'} title={small ? 'Show' : 'Minimise'} onClick={() => app.setPrefs({ homeSmall: !small })}><Icon n={small ? 'expand' : 'minimise'} s={18} /></button>;
-  return <section className="screen home"><Reels items={app.open} onOpen={app.openStory} /><Hero app={app} rows={rows} />
+  return <section className="screen home"><Reels items={app.world} onOpen={app.openStory} /><Hero app={app} rows={rows} />
     <div className="home-body" data-small={small || undefined}>{app.done && !app.work && <Outcome r={app.done} />}{p.error && <ScanError p={p} />}
       {rows.length > 0 && (small ? <div className="home-panel pill"><button className="pill-main" onClick={() => app.setPrefs({ homeSmall: false })}><i data-tone={TONE[first.s.tone]} /><b>{first.x.name || 'Phone'}</b><span>{first.s.t}</span></button>{fold}</div>
         : <div className="home-panel"><div className="home-head"><h2>{rows.length > 1 ? 'Phones' : 'Phone'}</h2><button className="btn quiet" onClick={app.addPhone}><Icon n="plus" s={18} />Add</button>{fold}</div>
           <ul className="phones">{rows.map(x => { const s = status(x), on = open === x.key; return <li key={x.key} data-open={on || undefined}><div className="phone-row"><i className="dot" data-tone={TONE[s.tone]} /><div className="phone-name"><b>{x.name || 'Phone'}</b><small>{s.t}</small></div>
             {s.help ? <button className="btn" onClick={() => app.fix(x)}>Fix</button> : x.ready ? <button className="btn" disabled={!!app.job || x.running} onClick={() => app.backup(x.key)}>Back up</button> : null}
-            {!x.folder && <button className="ib more" aria-expanded={on} aria-label={`Settings for ${x.name}`} onClick={() => setOpen(on ? null : x.key)}><Icon n="chevron" /></button>}</div>{on && <><p className="hint phone-plan">{planText(x.plan, x.wifi)}{x.other ? `. Also known ${x.other.wifi ? 'over Wi-Fi' : 'by cable'}.` : ''}</p><Details app={app} p={x} /></>}</li>; })}</ul></div>)}
+            {!x.folder && <button className="ib more" aria-expanded={on} aria-label={`Settings for ${x.name}`} onClick={() => setOpen(on ? null : x.key)}><Icon n="chevron" /></button>}</div>{on && <><p className="hint phone-plan">{whatText(x.what)}{x.other ? `. Also known ${x.other.wifi ? 'over Wi-Fi' : 'by cable'}.` : ''}</p><Details app={app} p={x} /></>}</li>; })}</ul></div>)}
       {app.year && <button className="roll-card" onClick={() => app.unroll()}><b>{app.year}, unrolled</b><small>Your year in pictures and numbers</small><Icon n="reel" s={26} /></button>}</div></section>;
 }

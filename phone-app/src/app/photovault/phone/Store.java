@@ -24,7 +24,9 @@ final class Store implements VaultServer.Memory {
     }
     @Override public String laptop(String hash) { return prefs.getString("laptop." + hash, null); }
     @Override public void paired(String name, String hash) { prefs.edit().putString("laptop." + hash, name).commit(); }
-    @Override public void forget(String hash) { prefs.edit().remove("laptop." + hash).remove("status." + hash).commit(); synchronized (GOT) { GOT.remove(hash); file(hash).delete(); } year(hash).drop(); }
+    @Override public void forget(String hash) { prefs.edit().remove("laptop." + hash).remove("status." + hash).remove("wish." + hash).commit(); synchronized (GOT) { GOT.remove(hash); file(hash).delete(); } year(hash).drop(); }
+    @Override public String wish(String hash) { return prefs.getString("wish." + hash, null); }
+    @Override public void wish(String hash, String v) { if (v == null) prefs.edit().remove("wish." + hash).apply(); else prefs.edit().putString("wish." + hash, v).apply(); }
     /** What a laptop last said about this phone's backup. */
     @Override public synchronized void status(String hash, Map<String, String> m) { Map<String, String> all = status(hash); all.putAll(m); prefs.edit().putString("status." + hash, new org.json.JSONObject(all).toString()).apply(); }
     synchronized Map<String, String> status(String hash) { Map<String, String> m = new HashMap<>(); try { org.json.JSONObject o = new org.json.JSONObject(prefs.getString("status." + hash, "{}")); for (Iterator<String> i = o.keys(); i.hasNext(); ) { String k = i.next(); m.put(k, o.getString(k)); } } catch (org.json.JSONException ignored) { } return m; }

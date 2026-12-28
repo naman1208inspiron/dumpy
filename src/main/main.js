@@ -13,7 +13,7 @@ const { Bridge, WpdAdapter } = require('./devices/wpd');
 const wifi = require('./devices/wifi');
 const { Auto } = require('./auto');
 const NAME = require('../name.json').name; // what people see; folders, ids and settings keep their old names so nothing gets lost
-const { clean: cleanPlan } = require('./engine/schedule');
+const { clean: cleanPlan, whatOf, wider, WHAT } = require('./engine/schedule');
 
 if (process.env.PHOTO_VAULT_HOME) app.setPath('userData', path.resolve(process.env.PHOTO_VAULT_HOME));
 const { giveYear } = require('./year'); const { studio } = require('./create'), { give } = require('./give');
@@ -49,7 +49,7 @@ async function backupPhone(key) {
   const more = await runJob('import', s => phone.import(key, adapterFor(key).a, fresh, opts(s)), key), left = phone.fresh(key).length;
   return { ...more, copied: more.copied + r.copied, bytes: more.bytes + r.bytes, failedFolders: seen.failedFolders, left };
   })();
-  if (r.status === 'done' && phone.onlyLarge(key) && phone.scans.has(key)) r.later = phone.fresh(key, true).length; return r;
+  return r;
 }
 // Live: the phone names what is new since the last backup, and only that is copied. Everything is still compared once a day.
 async function justNew(key) {
@@ -107,7 +107,7 @@ function chosen(c) {
 async function tellPhone(id, extra = {}) {
   const line = lines.get(id), key = 'wifi:' + id; if (!line || !lib || !online.has(id)) return; const p = auto.list().find(x => x.key === key); if (!p) return;
   if (!phone.scans.has(key) && p.last) await phone.remembered(key).catch(() => {}); const plan = p.plan || {}, me = lib.people().find(x => x.id === p.person), who = lib.people().length;
-  const s = { last: p.last || '', next: p.next || '', error: p.error || '', running: p.running || job?.key === key ? 1 : '', hold: p.hold || '', owner: me?.name || '', share: me?.shared == null ? '' : Number(me.shared), household: who > 1 ? 1 : '', 'plan.mode': plan.mode || '', 'plan.hours': plan.hours || '', 'plan.time': plan.time || '', 'plan.day': plan.day ?? '', 'plan.charging': plan.charging ? 1 : '', freed: p.freed ?? '', ...spare(key), ...extra };
+  const s = { last: p.last || '', next: p.next || '', error: p.error || '', running: p.running || job?.key === key ? 1 : '', hold: p.hold || '', owner: me?.name || '', share: me?.shared == null ? '' : Number(me.shared), household: who > 1 ? 1 : '', 'plan.mode': plan.mode || '', 'plan.hours': plan.hours || '', 'plan.time': plan.time || '', 'plan.day': plan.day ?? '', 'plan.charging': plan.charging ? 1 : '', 'plan.what': p.what, 'plan.at': lib.phone(key)?.plan?.at || '', freed: p.freed ?? '', ...spare(key), ...extra };
   await line.tell(s).catch(() => {});
 }
 // Wishes sent from a phone's own screen: back up now, change the schedule, free up space. A phone can only ask about itself.
@@ -116,12 +116,13 @@ function answerPhone(w, wishes) {
   const key = 'wifi:' + w.id;
   for (const [k, v] of Object.entries(wishes)) {
     if (asks.some(a => a.key === key && a.k === k && a.v === v)) continue;
+    // Settings are the same on both sides and the latest change wins, so hearing one twice does no harm.
+    if (k === 'plan') { const [mode, hours, time, day, charging, what, at] = String(v).split(','), had = lib.phone(key)?.plan; if (!at || Number(at) > (had?.at || 0)) setPlan(key, { mode, hours: Number(hours), time, day: Number(day), charging: charging === '1', what: what || whatOf(had) }, Number(at)); tellPhone(w.id, { 'done.plan': v }); continue; }
+    if (k === 'share') { lib.share(lib.who(key), v === '1'); tellPhone(w.id, { 'done.share': v }); emit('changed'); continue; }
     // A wish counts once. The answer can get lost with the Wi-Fi, and an old "free up space" must never run a second time.
     const sign = [w.id, k, v.length > 80 ? v.slice(0, 40) + crypto.createHash('sha1').update(v).digest('hex') : v].join('|'); if ((config.heard || []).includes(sign)) { tellPhone(w.id, { ['done.' + k]: v }); continue; }
     config.heard = [...(config.heard || []), sign].slice(-60); saveConfig();
-    if (k === 'plan') { const [mode, hours, time, day, charging] = String(v).split(','); setPlan(key, { mode, hours: Number(hours), time, day: Number(day), charging: charging === '1' }); tellPhone(w.id, { 'done.plan': v }); }
-    else if (k === 'share') { lib.share(lib.who(key), v === '1'); tellPhone(w.id, { 'done.share': v }); emit('changed'); }
-    else if (k === 'clean' && (job || scanJob || asks.length)) tellPhone(w.id, { 'done.clean': v, 'freed.error': 'BUSY', 'freed.at': Date.now() }); // never saved for later
+    if (k === 'clean' && (job || scanJob || asks.length)) tellPhone(w.id, { 'done.clean': v, 'freed.error': 'BUSY', 'freed.at': Date.now() }); // never saved for later
     else if (k === 'backup' || k === 'clean') asks.push({ key, id: w.id, k, v }); else tellPhone(w.id, { ['done.' + k]: v });
   }
 }
@@ -140,7 +141,15 @@ async function runAsks() {
     }
   } finally { asking = false; }
 }
-function setPlan(key, plan) { const old = lib.phone(key)?.plan; lib.savePhone(key, { plan: plan ? { ...cleanPlan(plan), since: Date.now(), told: old?.told, skip: old?.skip, only: old?.only } : null }); soon(); return rows(); }
+// `at` orders changes made here and on the phone. It never goes back, even when one of the two clocks is slow.
+function setPlan(key, plan, at) {
+  const old = lib.phone(key)?.plan; if (!plan) { lib.savePhone(key, { plan: null }); soon(); return rows(); }
+  const next = cleanPlan(plan), was = cleanPlan(old), what = WHAT.includes(plan.what) ? plan.what : whatOf(old), same = old && ['mode', 'time', 'day', 'hours'].every(k => next[k] === was[k]);
+  lib.savePhone(key, { plan: { ...next, since: same ? was.since : Date.now(), at: at || Math.max(Date.now(), (old?.at || 0) + 1), what, told: old?.told, skip: old?.skip }, ...(old && wider(whatOf(old), what) && lookAgain(key)) });
+  if (key.startsWith('wifi:')) tellPhone(key.slice(5)); soon(); return rows();
+}
+// More is wanted than before, so the next backup goes through the whole phone and not only what is new.
+const lookAgain = key => key.startsWith('wifi:') ? { mark: null } : { last_ok: null };
 // The rows the screens show, with how much each connected phone could free.
 const rows = () => auto.list().map(p => { const s = p.ready && !p.running ? spare(p.key) : null, [n, b] = (s?.['free.all'] || '0:0').split(':').map(Number); return { ...p, safe: n, free: b }; });
 
@@ -330,9 +339,7 @@ const api = {
   },
   openLibrary: async root => { if (job) throw new Error('BUSY'); if (!path.isAbsolute(root)) throw new Error('Choose a full folder path.'); await openLibrary(root); return true; },
   wifiList: () => wifiPhones().map(w => ({ id: w.id, name: w.name, address: w.address.replace(/:47800$/, ''), online: online.has(w.id), unpaired: !!w.unpaired, problem: online.get(w.id)?.problem || null })),
-  phones: rows, phoneFolders: key => phone.folders(String(key)), setSkip: (key, list) => { const old = lib.phone(String(key))?.plan; lib.savePhone(String(key), { plan: { ...cleanPlan(old), told: old?.told, only: old?.only, skip: list.map(String) }, last_ok: null }); soon(); },
-  // Only the large files for now; the rest is copied once this is switched off again.
-  setOnly: (key, on) => { const old = lib.phone(String(key))?.plan; lib.savePhone(String(key), { plan: { ...cleanPlan(old), since: old?.since, told: old?.told, skip: old?.skip, only: on ? 'big' : '' }, last_ok: null }); soon(); },
+  phones: rows, phoneFolders: key => phone.folders(String(key)), setSkip: (key, list) => { const old = lib.phone(String(key))?.plan; lib.savePhone(String(key), { plan: { ...old, ...cleanPlan(old), what: whatOf(old), skip: list.map(String) }, ...lookAgain(String(key)) }); soon(); },
   setPlan: (key, plan) => setPlan(String(key), plan), backupNow: async key => { if (job || scanJob) throw new Error('BUSY'); auto.force(String(key)); },
   people: () => lib.people(), savePerson: p => { const id = lib.person(p); emit('changed'); return id; }, share: (id, on) => { lib.share(id, on); emit('changed'); }, setOwner: (key, id) => { if (job || scanJob) throw new Error('BUSY'); lib.setOwner(String(key), id); emit('changed'); soon(); },
   lookFor: async id => { const w = wifiPhones().find(x => x.id === id); if (!w) return false; const a = await findAgain(w, 0, true); if (a) { w.address = a; saveConfig(); dropLink(id); } lines.get(id)?.nudge(); return !!a; },
@@ -376,6 +383,13 @@ const api = {
     const m = incoming; if (!m?.folder) throw new Error('Choose the folder again.'); const r = ready(phone, m.key), cloud = cloudOf(fs.realpathSync(m.folder)), bin = await binOf(fs.realpathSync(m.folder));
     return { n: r.items.length, bytes: r.bytes, others: r.others, path: m.folder, name: m.name, library: lib.root, cloud, why: bin.why || null, room: bin.why ? 0 : bin.room() };
   },
+  // Every folder that was imported once and still has files Dumpy holds a copy of.
+  importedFolders: () => lib.phones().filter(p => p.os === 'folder' && !p.device.startsWith('folder:snapchat:')).map(p => ({ key: p.device, name: p.name, path: p.device.slice(7), n: lib.db.get('SELECT COUNT(*) n FROM phone_items p JOIN media m ON m.id=p.media_id WHERE p.device=? AND p.deleted_at IS NULL AND m.trashed_at IS NULL', p.device).n })).filter(f => f.n && fs.existsSync(f.path)).map(f => { const real = fs.realpathSync.native(f.path); return { ...f, path: real, name: f.name || path.basename(real) }; }),
+  openImported: async key => {
+    if (job) throw new Error('BUSY'); const p = lib.phone(String(key)), f = String(key).slice(7); if (p?.os !== 'folder' || !path.isAbsolute(f) || !fs.existsSync(f)) throw new Error('That folder is no longer there.');
+    const real = fs.realpathSync.native(f), root = path.resolve(lib.root).toLowerCase(); incoming?.c.abort(); incoming = { key: String(key), name: p.name, folder: real, c: new AbortController(), known: true, a: new FolderAdapter(real, { skip: (x, n) => NOT_PHOTOS.test(n) || x.toLowerCase() === root }) };
+    await phone.scan(incoming.key, incoming.a, incoming.c.signal); return true;
+  },
   removeOriginals: () => {
     const m = incoming; if (!m?.folder) throw new Error('Choose the folder again.');
     return runJob('originals', async signal => { const root = fs.realpathSync(m.folder), bin = await binOf(root); if (cloudOf(root) || bin.why) throw new Error('Files from this folder cannot go to the Recycle Bin, so nothing was removed.'); return removeOriginals({ lib, phone, key: m.key, root, bin, signal, emit, trash: f => shell.trashItem(f) }); }, m.key);
@@ -389,7 +403,7 @@ const api = {
   preview, cancelPreview, openPreview: async () => { if (looking?.file) { const e = await shell.openPath(looking.file); if (e) throw new Error(e); } },
   chrome: dark => { chromeDark = !!dark; applyTheme(); },
   phoneStates: key => phone.states(key),
-  import: async (key, list, opts) => { if (!opts?.stream) await stopScan(); return runJob('import', async s => { const { a, d } = adapterFor(key); const r = await phone.import(key, a, list.map(String), { label: d.name, signal: s, restore: !!opts?.restore, stream: !!opts?.stream }); if (d.os === 'ios' && r.failed.some(f => /bytes arrived/.test(f.reason))) r.tip = 'originals'; if (r.status === 'done') { const n = phone.scans.has(key) ? phone.fresh(key).length : null; if (n === 0 && !r.failed.length && !r.partialScan && !phone.scanned.get(key)?.failedFolders) lib.savePhone(key, { last_ok: Date.now(), error: null, waiting: phone.fresh(key, true).length, copied: r.copied, mark: d.mark ?? null, name: d.name, os: d.os }); else if (n) lib.savePhone(key, { waiting: n }); } if (!opts?.quiet && !s.aborted) tellDone(r.status === 'done' ? 'Backup finished' : 'Backup stopped', r.status === 'done' ? `${r.copied.toLocaleString()} files copied to this laptop.` : `Everything copied so far is saved. Open ${NAME} to continue.`); return r; }, key); },
+  import: async (key, list, opts) => { if (!opts?.stream) await stopScan(); return runJob('import', async s => { const { a, d } = adapterFor(key); const r = await phone.import(key, a, list.map(String), { label: d.name, signal: s, restore: !!opts?.restore, stream: !!opts?.stream }); if (d.os === 'ios' && r.failed.some(f => /bytes arrived/.test(f.reason))) r.tip = 'originals'; if (r.status === 'done') { const n = phone.scans.has(key) ? phone.fresh(key).length : null; if (n === 0 && !r.failed.length && !r.partialScan && !phone.scanned.get(key)?.failedFolders) lib.savePhone(key, { last_ok: Date.now(), error: null, waiting: 0, copied: r.copied, mark: d.mark ?? null, name: d.name, os: d.os }); else if (n) lib.savePhone(key, { waiting: n }); } if (!opts?.quiet && !s.aborted) tellDone(r.status === 'done' ? 'Backup finished' : 'Backup stopped', r.status === 'done' ? `${r.copied.toLocaleString()} files copied to this laptop.` : `Everything copied so far is saved. Open ${NAME} to continue.`); return r; }, key); },
   clean: async (key, list) => { await stopScan(); return runJob('clean', async s => { const { a, d } = adapterFor(key); const r = await phone.clean(key, a, list.map(String), { label: d.name, signal: s }); if (!s.aborted) tellDone('Phone clean-up finished', `${r.deleted.toLocaleString()} files deleted from the phone.`); sums.delete(key); return r; }, key); },
   stop: what => what === 'scan' ? stopScan() : job?.c.abort(),
   timeline: () => lib.timeline(), info: id => lib.info(id), trashList: () => lib.trash(), stats: () => lib.stats(),
@@ -403,7 +417,7 @@ const api = {
   shareApps: () => share.apps(), share: (what, how) => { if (!['whatsapp', 'telegram', 'more', 'copy', 'show'].includes(how)) throw new Error('Bad request'); return share.send(what, how); },
   // Photos dragged out of the window land in a chat, a mail or a folder.
   dragOut: async a => { const l = await share.files({ ids: ids(a) }), first = lib.thumbPath(ids(a)[0]); let icon = nativeImage.createEmpty(); try { icon = nativeImage.createFromBuffer(await require('sharp')(first).resize(112, 112, { fit: 'cover' }).png().toBuffer()); } catch { /* no picture of it */ } if (icon.isEmpty()) icon = nativeImage.createFromPath(path.join(__dirname, '..', '..', 'build', 'icon.png')).resize({ width: 64 }); if (!process.env.PHOTO_VAULT_QUIET) win.webContents.startDrag({ files: l, file: l[0], icon }); return l.length; },
-  favorite: (a, on) => lib.favorite(ids(a), on), trash: a => lib.setTrashed(ids(a), true), restore: a => lib.setTrashed(ids(a), false), purge: a => lib.purge(ids(a)),
+  favorite: (a, on) => lib.favorite(ids(a), on), trash: a => lib.setTrashed(ids(a), true), onlyHere: a => ids(a).filter(id => lib.db.get('SELECT phone_deleted_at d FROM media WHERE id=?', id)?.d).length, restore: a => lib.setTrashed(ids(a), false), purge: a => lib.purge(ids(a)),
   albums: () => lib.albums(), albumIds: id => lib.albumIds(Number(id)), createAlbum: n => { if (!String(n).trim()) throw new Error('Give the album a name.'); return lib.createAlbum(n); },
   deleteAlbum: id => lib.deleteAlbum(Number(id)), addToAlbum: (al, a) => lib.addToAlbum(Number(al), ids(a)), removeFromAlbum: (al, a) => lib.removeFromAlbum(Number(al), ids(a)),
   reveal: id => { const r = lib.info(Number(id)); if (r) shell.showItemInFolder(r.path); },
@@ -480,6 +494,7 @@ function createWindow(hidden) {
   win = new BrowserWindow({ width: 1360, height: 860, minWidth: 980, minHeight: 640, show: false, backgroundColor: '#09090B', titleBarStyle: 'hidden', titleBarOverlay: { color: '#00000000', symbolColor: '#F5F5F7', height: 44 },
     icon: path.join(__dirname, '..', '..', 'build', 'icon.png'), webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, autoplayPolicy: 'no-user-gesture-required' } });
   win.removeMenu(); applyTheme();
+  win.on('app-command', (_e, c) => { if (c === 'browser-backward' || c === 'browser-forward') emit('mouse', c === 'browser-forward' ? 1 : -1); });
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', e => e.preventDefault());
   // Electron cannot say that a page inside the page has ended, so its process is remembered when it opens.

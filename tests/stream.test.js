@@ -55,9 +55,14 @@ test('large files are copied first, the largest once the scan is over', async t 
   s.feed([s.file('c.jpg')]); s.feed('end'); await scan; assert.equal((await imp).copied, 7); assert.equal(s.adapter.pulls.length, 7);
   assert.equal(s.events.filter(e => e.type === 'import').at(-1).data.first.total, 3);
 });
-test('only the large files for now, and the rest later', async t => {
-  const s = setup(t); s.eng.large = { video: 5000, photo: 800, huge: 9000 }; s.lib.savePhone('d', { plan: { mode: 'new', only: 'big' } }); const scan = s.eng.scan('d', s.adapter);
-  s.feed([s.file('a.jpg'), s.file('big.jpg', 900), s.file('b.jpg')]); s.feed('end'); await scan; const r = await s.eng.import('d', s.adapter, [], { stream: true });
-  assert.equal(r.copied, 1); assert.deepEqual(s.adapter.pulls, ['big.jpg']); assert.equal(s.eng.fresh('d').length, 0); assert.equal(s.eng.fresh('d', true).length, 2);
-  s.lib.savePhone('d', { plan: { mode: 'new', only: '' } }); assert.equal((await s.eng.import('d', s.adapter, s.eng.fresh('d'), {})).copied, 2);
+test('only what the person chose, and the rest once they want it', async t => {
+  const s = setup(t); s.lib.savePhone('d', { plan: { mode: 'new', what: 'photos' } }); const scan = s.eng.scan('d', s.adapter);
+  s.feed([s.file('a.jpg'), s.file('film.mp4', 900), s.file('live.heic'), s.file('live.mov'), s.file('b.jpg')]); s.feed('end'); await scan; await s.eng.import('d', s.adapter, [], { stream: true });
+  assert.ok(!s.adapter.pulls.includes('film.mp4')); assert.equal((await s.eng.import('d', s.adapter, s.eng.fresh('d'), {})).failed.length, 0); assert.deepEqual([...new Set(s.adapter.pulls)].sort(), ['a.jpg', 'b.jpg', 'live.heic', 'live.mov'], 'a Live Photo is a photo, motion included');
+  assert.equal(s.eng.fresh('d').length, 0); s.lib.savePhone('d', { plan: { mode: 'new', what: 'all' } }); assert.equal((await s.eng.import('d', s.adapter, s.eng.fresh('d'), {})).copied, 1); assert.equal(s.adapter.pulls.at(-1), 'film.mp4');
+});
+test('the choices: photos, videos, and videos only when big', () => {
+  const { wants, whatOf, wider } = require('../src/main/engine/schedule'), row = w => [wants(w, 'photo', 5), wants(w, 'video', 5), wants(w, 'video', 100e6)].map(Number).join('');
+  assert.deepEqual(['all', 'photos-big', 'photos', 'videos', 'big'].map(row), ['111', '101', '100', '011', '001']); assert.equal(whatOf(null), 'all'); assert.equal(whatOf({ only: 'big' }), 'photos-big', 'the older setting never leaves out photos'); assert.equal(whatOf({ what: 'nonsense' }), 'all');
+  assert.ok(wider('photos', 'big')); assert.ok(wider('big', 'all')); assert.ok(!wider('all', 'photos')); assert.ok(!wider('videos', 'big'));
 });

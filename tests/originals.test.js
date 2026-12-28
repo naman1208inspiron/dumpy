@@ -61,3 +61,7 @@ test('cloud folders are recognised, and the bin says where a file came from', ()
   for (const [p, c] of [['C:\\Users\\a\\OneDrive\\Pictures', 'OneDrive'], ['D:\\OneDrive - Work\\x', 'OneDrive'], ['C:\\Users\\a\\Dropbox', 'Dropbox'], ['G:\\My Drive\\x', 'Google Drive'], ['C:\\iCloudDrive', 'iCloud'], ['D:\\Photos\\Goa', null], ['D:\\Megan', null]]) assert.equal(cloudOf(p, {}), c, p); assert.equal(cloudOf('E:\\Mine\\Pictures', { OneDrive: 'E:\\Mine' }), 'OneDrive'); assert.equal(cloudOf('E:\\Mine2', { OneDrive: 'E:\\Mine' }), null);
   const n = 'D:\\a\\ä.jpg\0', b = Buffer.alloc(28 + n.length * 2); b.writeBigInt64LE(2n, 0); b.writeBigInt64LE(777n, 8); b.writeUInt32LE(n.length, 24); b.write(n, 28, 'utf16le'); assert.deepEqual(readEntry(b), { size: 777, from: 'D:\\a\\ä.jpg' }); assert.equal(readEntry(Buffer.alloc(3)), null);
 });
+test('a copy that was just checked is not read again, and the originals of an earlier import can still go', async t => {
+  const s = await setup(t); await s.run(); let asked = 0; const h = s.lib.prove.bind(s.lib); s.lib.prove = (...a) => { asked++; return h(...a); }; s.phone.scans.clear();
+  await s.phone.scan(s.key, new FolderAdapter(s.from)); const seen = [], r = await s.clear({ emit: (_t, d) => seen.push(d) }); assert.equal(r.removed.length, 3); assert.equal(asked, 0); assert.equal(seen.at(-1).bytes, seen.at(-1).all); assert.equal(seen.at(-1).done, 3); assert.deepEqual(s.left(), ['notes.txt']);
+});

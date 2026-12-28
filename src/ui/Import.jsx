@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Dialog, Icon, MONTHS, Progress, call, explain, files, num, size, useEvent } from './lib.jsx';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Dialog, Icon, MONTHS, Progress, call, eta, explain, files, num, size, useEvent } from './lib.jsx';
 import { Face, MixChoice } from './Home.jsx';
 import { dateText } from './tags.js';
 
@@ -41,12 +41,13 @@ export function Imported({ app, r, onClose, onClear }) {
 }
 
 // Removing the originals: what will happen, then the work, then where everything is.
-export function Originals({ app, onClose }) {
+export function Originals({ app, from, onClose }) {
   const [o, setO] = useState(null), [p, setP] = useState(null), [r, setR] = useState(null), [err, setErr] = useState('');
-  const look = () => call('originals').then(setO, e => setErr(e.message)); useEffect(() => { look(); }, []); useEvent(m => { if (m.type === 'originals') setP(m.data); });
+  const look = () => call('originals').then(setO, e => setErr(e.message)); useEffect(() => { (from ? call('openImported', from) : Promise.resolve()).then(look, e => setErr(e.message)); }, []); useEvent(m => { if (m.type === 'originals') setP(m.data); });
   const go = async () => { setErr(''); setR(null); setP({ done: 0, total: o.n, bytes: 0, all: 1 }); app.setJob('originals'); try { const x = await call('removeOriginals'); setR(x); } catch (e) { setErr(e.message); } setP(null); app.setJob(null); app.reload(); look(); };
+  const t0 = useRef(0), gone = p?.bytes > 0 ? (Date.now() - (t0.current ||= Date.now())) / 1000 : (t0.current = 0), left = gone > 4 ? gone * (p.all - p.bytes) / p.bytes : 0;
   if (err) return <Dialog title="Nothing was removed" onClose={onClose}><p>{err}</p><div className="dialog-actions"><button className="btn primary" onClick={onClose}>Close</button></div></Dialog>;
-  if (p) return <Dialog title="Checking and moving" onClose={() => {}}><p>{num(p.done)} of {num(p.total)}. Each file is compared with its copy before it goes.</p><Progress value={p.bytes / (p.all || 1)} /><p className="path">{p.name || ' '}</p><div className="dialog-actions"><button className="btn" onClick={() => call('stop')}>Stop</button></div></Dialog>;
+  if (p) return <Dialog title="Checking and moving" onClose={() => {}}><p>{size(p.bytes)} of {size(p.all)} checked, {num(p.done)} of {files(p.total)} finished.</p><Progress value={p.bytes / (p.all || 1)} /><p className="hint">{p.done === p.total ? 'Finishing' : left > 0 ? eta(left) : 'The largest files come last.'}</p><p className="path">{p.name || ' '}</p><div className="dialog-actions"><button className="btn" onClick={() => call('stop')}>Stop</button></div></Dialog>;
   if (r) { const n = r.removed.length; return <Dialog title={n ? `${files(n)} moved to the Recycle Bin` : 'All originals stay'} onClose={onClose}>
     {r.status === 'nobin' ? <p className="warn">The last file did not show up in the Recycle Bin, so Dumpy stopped there. Its copy in your library was checked just before and is complete.</p> : r.status === 'stopped' ? <p>You stopped it. The other originals are still in the folder.</p> : r.error && <p className="warn">{explain(r.error)}</p>}
     {n > 0 && r.status !== 'nobin' && <p>To get the {size(r.bytes)} back, empty the Recycle Bin. Until then you can restore every file from there.</p>}
@@ -54,10 +55,10 @@ export function Originals({ app, onClose }) {
     {n > 0 && <details><summary>Where each file is now</summary><ul className="kept where">{r.removed.slice(0, 500).map(f => <li key={f.from}><span>{f.name}<small>Was in {f.from.slice(0, -f.name.length - 1)}</small></span><button className="btn quiet" onClick={() => call('reveal', f.id)}>Show the copy</button></li>)}{n > 500 && <li><small>And {num(n - 500)} more. Open any photo and press I to see where it is.</small></li>}</ul></details>}
     {r.kept.length > 0 && <details open={!n}><summary>{files(r.kept.length)} stayed in the folder</summary><ul className="kept">{r.kept.slice(0, 500).map(f => <li key={f.path}><span>{f.name}</span><small>{f.reason}</small></li>)}</ul></details>}
     <div className="dialog-actions">{n > 0 && <button className="btn" onClick={() => call('openBin')}>Open the Recycle Bin</button>}{o?.n > 0 && (r.full || r.status === 'stopped') ? <button className="btn primary" onClick={go}>Continue</button> : <button className="btn primary" onClick={onClose}>Done</button>}</div></Dialog>; }
-  if (!o) return null; const no = o.cloud || o.why;
+  if (!o) return <Dialog title="Remove the originals?" onClose={onClose}><p className="seek" role="status"><i />Looking through the folder</p></Dialog>; const no = o.cloud || o.why;
   return <Dialog title={no || !o.n ? 'The originals stay' : 'Remove the originals?'} onClose={onClose}><p className="path">{o.path}</p>
     {no ? <p>{left(o)}</p> : !o.n ? <p>There is nothing in this folder that Dumpy has a checked copy of.</p> : <><p className="found"><b>{files(o.n)}</b><span>{size(o.bytes)}</span></p>
-      <ul className="plain"><li>Every file is read again and compared with its copy in Dumpy. If anything differs, the original stays.</li><li>They go to the Recycle Bin, so you can still restore them.</li><li>{o.others > 0 ? `${files(o.others)} Dumpy has no copy of, other kinds of files and the folders stay.` : 'Other kinds of files and the folders stay.'}</li><li>Dumpy then holds the only copy, in {o.library}.</li></ul>
+      <ul className="plain"><li>Every original is read again and compared with its checked copy in Dumpy. If anything differs, the original stays.</li><li>They go to the Recycle Bin, so you can still restore them.</li><li>{o.others > 0 ? `${files(o.others)} Dumpy has no copy of, other kinds of files and the folders stay.` : 'Other kinds of files and the folders stay.'}</li><li>Dumpy then holds the only copy, in {o.library}.</li></ul>
       {o.room < o.bytes && <p className="warn">The Recycle Bin has room for about {size(o.room)}. The rest stays until you empty it.</p>}</>}
     <div className="dialog-actions">{no || !o.n ? <button className="btn primary" onClick={onClose}>Close</button> : <><button className="btn" onClick={onClose}>Keep them</button><button className="btn danger" disabled={!!app.job} onClick={go}>Move to the Recycle Bin</button></>}</div></Dialog>;
 }

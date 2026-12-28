@@ -10,9 +10,11 @@ export { Ticks };
 import { Free } from './Free.jsx';
 import { Scan } from './Scan.jsx';
 import { Sort } from './Sort.jsx';
+import { Reels } from '../../src/ui/Living.jsx';
+import { BackupChoice, planText, wants, whatText } from '../../src/ui/Plan.jsx';
 import { Unrolled, yearOf } from '../../src/ui/Unrolled.jsx';
 import { A } from '../../src/ui/Gallery.jsx';
-import { Private, Count, Dialog, Icon, MONTHS, Segments, calm, files, num, size, thumb, when } from '../../src/ui/lib.jsx';
+import { Private, Count, Dialog, Icon, MONTHS, calm, files, num, size, thumb, when } from '../../src/ui/lib.jsx';
 import { name as NAME } from '../../src/name.json';
 
 // Held upright, a phone is narrow: the globe stands further back so it fits from side to side.
@@ -47,12 +49,12 @@ function App() {
   const known = useRef(null), arrivals = useMemo(() => { const now = new Set(items.filter(has).slice(0, 400).map(r => r[A.id])), old = known.current; known.current = now; const id = old?.size && [...now].find(x => !old.has(x)); return id ? [{ src: thumb(id), id }] : []; }, [items, has]);
   const leave = useCallback(() => { globe.current?.inside(false); setFull(false); setInside(false); setGaze(null); }, []);
   // Android's back button: true when there was something here to go back from.
-  const back = useRef(); back.current = () => { if (document.querySelector('dialog[open]')) { document.querySelector('dialog[open]').dispatchEvent(new Event('cancel', { cancelable: true })); return true; } if (gate && gate !== 'photos') { shut(); return true; } if (roll || shot || story || looking) { dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); return true; } if (sort) { setSort(null); return true; } if (full || inside) { leave(); return true; } if (page !== 'home') { setPage('home'); return true; } return false; };
+  const back = useRef(); back.current = () => { if (document.querySelector('dialog[open]')) { document.querySelector('dialog[open]').dispatchEvent(new Event('cancel', { cancelable: true })); return true; } if (gate && gate !== 'photos') { shut(); return true; } if (roll || shot || story || looking) { dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); return true; } if (sort) { setSort(null); return true; } if (full || inside) { leave(); return true; } if (!dispatchEvent(new CustomEvent('goback', { cancelable: true }))) return true; if (page !== 'home') { setPage('home'); return true; } return false; };
   useEffect(() => { window.back = () => back.current(); const k = e => { if (e.key === 'Escape' && !story && !shot && !roll && !looking) back.current(); }; addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, [story, shot, roll, looking]);
   // Create runs beside this app; the globe gives its memory back while the person is there.
   const [away, setAway] = useState(false); useEffect(() => { window.away = setAway; return () => { window.away = null; }; }, []);
   const open = useCallback((id, from) => { if (from) globe.current?.hide(id); setStory({ id, from }); }, []), bare = full || inside, view = gate ? 'gate' : page === 'home' ? bare ? 'full' : 'home' : page;
-  const app = { s, whole, link, setLink, items, prefs, setPrefs, laptop, safe, state, setPage, connect, hidden, shown, bin, only, setOnly, sort: setSort, look: (id, list, pick) => setLooking({ id, list, pick }), enter: () => setTimeout(() => globe.current?.inside(true), 60), roll: () => setRoll(true), create: () => act('create', [...hidden].join()), onOff: () => { setLater(''); act('off'); } };
+  const app = { s, whole, link, setLink, items, prefs, setPrefs, laptop, safe, state, setPage, connect, hidden, shown, bin, only, setOnly, sort: setSort, look: (id, list, pick) => setLooking({ id, list, pick }), enter: () => setTimeout(() => globe.current?.inside(true), 60), roll: () => setRoll(true), create: () => act('create', [...hidden].join()), story: (list, id, from) => setStory({ list, id, from }) };
   const lookList = useMemo(() => { if (!looking) return []; const m = new Map(items.map(r => [r[A.id], r])); return looking.list.map(i => m.get(i)).filter(Boolean); }, [looking, items]);
   const receipt = r => !laptop ? null : <p className="receipt" data-n={state(r)}>{state(r) === 2 ? <><Ticks n={2} />Received by your laptop</> : state(r) === 1 ? <><Ticks n={1} />Sent, being checked</> : <><Icon n="phone" s={17} />Only on this phone</>}</p>;
   const shotList = useMemo(() => { if (!shot) return []; const m = new Map(items.map(r => [r[A.id], r])); return shot.list.map(i => m.get(i)).filter(Boolean); }, [shot, items]);
@@ -61,7 +63,7 @@ function App() {
     {intro === 'gather' && items.length > 0 && !gate && <div className="ph-opening" onPointerDown={() => { globe.current?.skip(); setIntro('in'); }}><strong><Count to={items.length} ms={2300} /></strong><span>moments on this phone</span></div>}
     {gate ? <Gate app={app} kind={gate} onClose={gate === 'photos' ? null : shut} /> : <main>{page === 'home' ? <Home app={app} bare={bare} gaze={gaze} onFull={() => setFull(true)} onLeave={leave} onInside={() => globe.current?.inside(true)} inside={inside} /> : page === 'free' ? <Free app={app} /> : page === 'photos' ? <Photos app={app} seen={seen} onOpen={(id, from, list) => setShot({ id, from, list: list.map(r => r[A.id]) })} loading={!rows} /> : <Settings app={app} />}</main>}
     {!gate && !bare && <nav className="tabs">{[['home', 'globe', 'Home'], ['photos', 'photos', 'Photos'], ['create', 'create', 'Create'], ['free', 'clean', 'Free up'], ['settings', 'settings', 'Settings']].map(([p, i, t]) => <button key={p} aria-current={page === p ? 'page' : undefined} onClick={() => { if (p === 'create') return app.create(); leave(); setPage(p); }}><Icon n={i} s={22} /><span>{t}</span></button>)}</nav>}
-    {story && <Story list={shown} id={story.id} from={story.from} app={{ prefs, setPrefs, items }} spot={id => page === 'home' ? globe.current?.spot(id) : null} where="phone" onLeave={() => {}} onClose={() => { globe.current?.hide(null); setStory(null); }} note={receipt} />}
+    {story && <Story list={story.list || shown} id={story.id} from={story.from} app={{ prefs, setPrefs, items }} spot={id => story.list ? story.from : page === 'home' ? globe.current?.spot(id) : null} where="phone" onLeave={() => {}} onClose={() => { globe.current?.hide(null); setStory(null); }} note={receipt} />}
     {shot && <Viewer list={shotList} id={shot.id} from={shot.from} note={receipt} only={r => laptop && !r.shot && state(r) !== 2 ? 'It is not on your laptop yet.' : ''} hidden={hidden} onHide={hide} onBin={bin} onAt={i => { seeing.current = i; }} onClose={() => { setSeen({ id: seeing.current, moved: seeing.current !== shot.id }); setShot(null); }} />}
     {sort && <Sort key={sort.kind} {...sort} rows={sort.rows(items)} state={state} laptop={laptop} look={app.look} onBin={bin} onClose={() => setSort(null)} />}
     {looking && <Viewer list={lookList} id={looking.id} note={receipt} hidden={hidden} pick={looking.pick} onClose={() => setLooking(null)} />}
@@ -83,49 +85,50 @@ function Gate({ app: { s, connect }, kind, onClose }) {
   </section>;
 }
 
+// The settings of the backup: what was changed here and has not reached the laptop yet, or what the laptop last said.
+export const planOf = l => { const st = l.status, w = l.asks.plan?.split(','); return w ? { mode: w[0], hours: +w[1] || 6, time: w[2], day: +w[3] || 0, charging: w[4] === '1', what: w[5] || st['plan.what'] || 'all', at: n(w[6]) } : { mode: st['plan.mode'] || 'off', hours: n(st['plan.hours']) || 6, time: st['plan.time'] || '21:00', day: n(st['plan.day']), charging: !!st['plan.charging'], what: st['plan.what'] || 'all', at: n(st['plan.at']) }; };
+// `at` is always later than the change before it, so a slow clock cannot make this one look old.
+const sendPlan = (l, p, battery) => { act('ask', `${l.hash}|plan|${[p.mode, p.hours, p.time, p.day, p.charging ? 1 : 0, p.what, Math.max(Date.now(), planOf(l).at + 1)].join()}`); if (p.mode !== 'off' && !battery) act('battery'); };
+
 function Home({ app, bare, gaze, onFull, onLeave, onInside, inside }) {
-  const { s, items, laptop: l, safe } = app; const st = l?.status || {}, left = items.length - safe, wait = !!l?.asks.backup, on = s.sending || !!st.running, row = gaze && items.find(r => r[A.id] === gaze);
+  const { s, items, laptop: l } = app; const st = l?.status || {}, wait = !!l?.asks.backup, on = s.sending || !!st.running, row = gaze && items.find(r => r[A.id] === gaze), what = l && planOf(l).what;
+  const left = useMemo(() => l ? items.filter(r => app.state(r) !== 2 && wants(what, !!r[A.video], r[A.size])).length : 0, [items, l?.got, what, s.sent?.length]);
   if (bare) return <div className="around"><button className="glass" onClick={onLeave}><Icon n="left" s={18} />Back</button><b>{row ? `${MONTHS[+row[A.at].slice(5, 7) - 1]} ${row[A.at].slice(0, 4)}` : ''}</b>{!inside && <button className="glass" onClick={onInside}>Go inside</button>}<p><i data-way={inside ? 'out' : 'in'} aria-hidden="true" />{inside ? 'Pinch to step out, drag to look around' : 'Spread two fingers to go inside'}</p></div>;
   if (!l || !s.on) return <Alone app={app} onFull={onFull} />;
-  const head = s.sending ? s.files ? `${num(s.files)} sent` : 'On their way' : !items.length ? 'Ready when you are' : left === 0 ? 'All of it is safe' : safe ? `${num(left)} to go` : 'Ready to go home';
-  const line = s.sending ? `${size(s.bytes)} to your laptop` : !items.length ? 'New photos show up here.' : left === 0 ? `Your laptop holds a checked copy of all ${num(items.length)}.` : safe ? `${num(safe)} of ${num(items.length)} are on your laptop, checked.` : `${files(items.length)} on this phone, none on your laptop yet.`;
-  const quiet = !s.wifi ? 'This phone is not on Wi-Fi.' : !l.here ? 'Your laptop is away. Photos go over when it is on this Wi-Fi.' : st.hold === 'charger' ? 'Waiting for the charger.' : st.error && !on ? explain(st.error) : n(st.last) ? `Last backup ${when(n(st.last))}.` : '';
-  const auto = st['plan.mode'] && st['plan.mode'] !== 'off', latest = app.shown.slice(0, 5);
-  return <section className="ph-home"><header><b>{NAME}</b><button className="glass" onClick={() => { onFull(); app.enter(); }}><Icon n="globe" s={18} />Go inside</button><button className="glass round" aria-label="Full screen globe" onClick={onFull}><Icon n="expand" s={19} /></button></header>
-    <div className="says"><h1>{head}</h1><p>{line}</p><div className="bar-of" role="img" aria-label={`${num(safe)} of ${num(items.length)} received`} data-live={on || undefined}><i style={{ transform: `scaleX(${items.length ? safe / items.length : 0})` }} /></div>
-      {latest.length > 0 && <div className="latest" aria-hidden="true">{latest.map(r => <span key={r[A.id]}><img src={thumb(r[A.id])} alt="" /><Ticks n={app.state(r)} s={14} /></span>)}<em>{latest.every(r => app.state(r) === 2) ? 'Latest photos received' : 'Latest photos'}</em></div>}
-      {quiet && <p className="quiet" data-away={!l.here || undefined}><i />{quiet}</p>}
+  const head = on ? 'Backing up' : !items.length ? 'Ready when you are' : left ? `${num(left)} left to back up` : 'All backed up';
+  const line = s.sending && s.files ? `${files(s.files)} sent, ${size(s.bytes)}` : !s.wifi ? 'This phone is not on Wi-Fi.' : !l.here ? 'Your laptop is away.' : st.hold === 'charger' ? 'Waiting for the charger.' : st.error && !on ? explain(st.error) : n(st.last) ? `Last backup ${when(n(st.last))}` : 'Your laptop is connected.';
+  return <section className="ph-home"><Top app={app} onFull={onFull} />
+    <div className="says"><h1>{head}</h1><p className="quiet" data-away={!l.here || undefined}><i />{line}</p>
       <div className="do"><button className="big" disabled={on || wait || !l.here} onClick={() => act('ask', `${l.hash}|backup|${Date.now()}`)}><Icon n="backup" />{on ? 'Backing up' : wait ? 'Asking your laptop' : 'Back up now'}</button></div>
-      <Picks app={app} />{!auto && l.here && <button className="offer" onClick={() => act('ask', `${l.hash}|plan|new,6,21:00,0,0`)}><b>Do this by itself</b><span>Every new photo goes over seconds after you take it</span><Icon n="right" s={18} /></button>}
-      {!s.battery && auto && <button className="offer" onClick={() => act('battery')}><b>Keep going with the screen off</b><span>Android pauses apps unless you allow it</span><Icon n="right" s={18} /></button>}
-    </div></section>;
+      <Look app={app} /></div></section>;
 }
+const Top = ({ app, onFull }) => <header><b>{NAME}</b><button className="glass" onClick={() => { onFull(); app.enter(); }}><Icon n="globe" s={18} />Go inside</button><button className="glass round" aria-label="Full screen globe" onClick={onFull}><Icon n="expand" s={19} /></button></header>;
 // Home for someone without a laptop, before one is connected, or while the person has turned the backup off.
 function Alone({ app, onFull }) {
   const { s, items, laptop: l } = app, first = items.at(-1)?.[A.at], sum = items.reduce((t, r) => t + r[A.size], 0);
-  return <section className="ph-home"><header><b>{NAME}</b><button className="glass" onClick={() => { onFull(); app.enter(); }}><Icon n="globe" s={18} />Go inside</button><button className="glass round" aria-label="Full screen globe" onClick={onFull}><Icon n="expand" s={19} /></button></header>
+  return <section className="ph-home"><Top app={app} onFull={onFull} />
     <div className="says"><h1>{items.length ? `${num(items.length)} moments` : 'Ready when you are'}</h1><p>{l ? 'Backup to your laptop is off.' : items.length ? `${size(sum)} on this phone, going back to ${MONTHS[+first.slice(5, 7) - 1]} ${first.slice(0, 4)}.` : 'Photos you take show up here.'}</p>
       {!l && app.link && <div className="do"><button className="big" onClick={app.connect}><Icon n="scan" />Connect my laptop</button><p className="quiet" data-away><i />No laptop is connected yet, so nothing is backed up.</p></div>}
-      <Picks app={app} />{l && <div className="do"><button className="big" onClick={() => act('on')}><Icon n="backup" />Turn backup on</button></div>}</div></section>;
+      <Look app={app} />{l && <div className="do"><button className="big" onClick={() => act('on')}><Icon n="backup" />Turn backup on</button></div>}</div></section>;
 }
-// What is worth doing on this phone, each with its own pictures.
 export const KINDS = { shots: { title: 'Screenshots', rows: l => l.filter(r => r.shot) }, big: { title: 'Big files', rows: l => l.filter(r => r[A.size] >= 50e6).sort((a, b) => b[A.size] - a[A.size]) } };
-function Picks({ app }) {
-  const y = yearOf(app.whole), of = k => KINDS[k].rows(app.items), shots = useMemo(() => of('shots'), [app.items]), big = useMemo(() => of('big'), [app.items]), sum = l => l.reduce((t, r) => t + r[A.size], 0), fan = l => <span className="fan" aria-hidden="true">{l.slice(0, 3).map(r => <img key={r[A.id]} src={thumb(r[A.id])} alt="" />)}</span>;
-  return <div className="cards">{y && <button className="card roll" onClick={app.roll}><b>{y}, unrolled</b><span>Your year in pictures and numbers</span></button>}
-    {shots.length > 0 && <button className="card" onClick={() => app.sort({ kind: 'shots', ...KINDS.shots })}>{fan(shots)}<b>{num(shots.length)} screenshots</b><span>Swipe the old ones away</span></button>}
-    {big.length > 0 && <button className="card" onClick={() => app.sort({ kind: 'big', ...KINDS.big })}>{fan(big)}<b>{size(sum(big))} in big files</b><span>Look at each, keep the good</span></button>}</div>;
+// Something to look at: this day in earlier years, one full day, and the year.
+function Look({ app }) {
+  const y = yearOf(app.whole);
+  return <div className="look-at"><Reels items={app.shown} onOpen={app.story} />{y && <button className="year-line" onClick={app.roll}><Icon n="reel" s={20} /><b>{y}, unrolled</b><Icon n="right" s={18} /></button>}</div>;
 }
 export const explain = e => ({ DEVICE_GONE: 'The connection dropped during the last backup. It goes on by itself.', NO_SPACE: 'Your laptop is full.', BUSY: 'Your laptop is busy with something else.' })[e] || e;
 
-function Settings({ app: { s, link, setLink, prefs, setPrefs, onOff, connect, hidden, setOnly, setPage } }) {
-  const [drop, setDrop] = useState(null);
+function Settings({ app: { s, link, setLink, prefs, setPrefs, connect, hidden, setOnly, setPage } }) {
+  const [drop, setDrop] = useState(null), [pick, setPick] = useState(null);
   return <section className="page-of setup"><h1>Settings</h1>
     {link && !s.laptops.length && <div className="box"><h2>No laptop connected</h2><p>Open {NAME} on your laptop, choose Add a phone, and scan the square it shows.</p><button className="big" onClick={connect}><Icon n="scan" />Connect my laptop</button></div>}
-    {s.laptops.map(l => { const st = l.status, mode = (l.asks.plan || st['plan.mode'] || 'off').split(',')[0], plan = (m, c = st['plan.charging']) => act('ask', `${l.hash}|plan|${m},${st['plan.hours'] || 6},${st['plan.time'] || '21:00'},${st['plan.day'] || 0},${c ? 1 : 0}`); return <div className="box" key={l.hash}><h2>{l.name}<small>{l.here ? 'Connected' : 'Away'}</small></h2>
-      {l.here ? <><Segments label="Back up" value={mode === 'new' ? 'new' : mode === 'off' ? 'off' : 'daily'} onChange={m => plan(m)} options={[['new', 'Right away'], ['daily', mode === 'weekly' ? 'Weekly' : 'Daily'], ['off', 'When I ask']]} />
-        <label className="line"><span>Only while charging</span><input type="checkbox" role="switch" checked={!!st['plan.charging']} onChange={e => plan(mode, e.target.checked)} /></label></> : <p>You can change its backup while it is on this Wi-Fi.</p>}
-      {!s.battery && <button className="line" onClick={() => act('battery')}><span>Keep going with the screen off</span><Icon n="right" /></button>}{!s.notes && <button className="line" onClick={() => act('notes')}><span>Turn on notifications</span><Icon n="right" /></button>}
+    {s.laptops.map(l => { const plan = planOf(l); return <div className="box" key={l.hash}><h2>{l.name}<small>{l.here ? 'Connected' : 'Away'}</small></h2>
+      <button className="line" onClick={() => setPick({ l, step: 0 })}><span>When to back up<small>{planText(plan)}</small></span><Icon n="right" /></button>
+      <button className="line" onClick={() => setPick({ l, step: 1 })}><span>What to back up<small>{whatText(plan.what)}</small></span><Icon n="right" /></button>
+      {l.asks.plan && !l.here && <p className="hint">Your laptop takes this over when it is back on this Wi-Fi.</p>}
+      {!s.battery && plan.mode !== 'off' && <button className="line" onClick={() => act('battery')}><span>Keep going with the screen off<small>Android pauses apps unless you allow it</small></span><Icon n="right" /></button>}{!s.notes && <button className="line" onClick={() => act('notes')}><span>Turn on notifications</span><Icon n="right" /></button>}
+      {!s.on && <button className="line" onClick={() => act('on')}><span>Turn backup on</span><Icon n="right" /></button>}
       <button className="line quiet-red" onClick={() => setDrop(l)}>Remove this laptop</button></div>; })}
     <div className="box"><h3>Colour</h3><div className="lights">{Object.entries(GLOWS).map(([k, [t]]) => { const [a, b] = glowOf({ glow: k }); return <button key={k} aria-label={t} aria-pressed={prefs.glow === k} style={{ '--x': a, '--y': b }} onClick={() => setPrefs({ glow: k })} />; })}<label data-own aria-label="Your own colour"><input type="color" value={prefs.own || '#C99BFF'} onChange={e => setPrefs({ glow: 'own', own: e.target.value })} /><Icon n="plus" s={18} /></label></div></div>
     <div className="box list">
@@ -133,9 +136,9 @@ function Settings({ app: { s, link, setLink, prefs, setPrefs, onOff, connect, hi
       <label className="line"><span>Use with a laptop<small>{link ? 'Backup over Wi-Fi and freeing up space' : 'Off. Everything stays on this phone'}</small></span><input type="checkbox" role="switch" checked={link} onChange={e => setLink(e.target.checked)} /></label>
       {link && s.laptops.length > 0 && <button className="line" onClick={connect}><span>Connect another laptop</span><Icon n="right" /></button>}
       <button className="line" onClick={() => act('giveapp')}><span>Give {NAME} to a friend<small>Sends the app itself. It works without a laptop.</small></span><Icon n="share" /></button>
-      {s.laptops.length > 0 && <button className="line" onClick={s.on ? onOff : () => act('on')}><span>{s.on ? 'Turn backup off' : 'Turn backup on'}</span></button>}
       </div>
     <p className="tiny">{NAME} {s.version}. {s.laptops.length ? 'Photos travel only between this phone and your own laptop.' : 'Your photos stay on this phone.'}</p>
+    {pick && <BackupChoice plan={planOf(pick.l)} step={pick.step} wifi title={pick.l.name} onSave={p => sendPlan(pick.l, p, s.battery)} onClose={() => setPick(null)} />}
     {drop && <Dialog title={`Remove ${drop.name}?`} onClose={() => setDrop(null)}><p>It can no longer see this phone. Photos already on the laptop stay there.</p><div className="dialog-actions"><button className="btn" onClick={() => setDrop(null)}>Keep it</button><button className="btn danger" onClick={() => { act('forget', drop.hash); setDrop(null); }}>Remove</button></div></Dialog>}
   </section>;
 }

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { A } from '../../src/ui/Gallery.jsx';
 import { Dialog, Icon, files, iso, monthsAgo, num, shortDay, size, thumb, when } from '../../src/ui/lib.jsx';
 import { Tile } from './Tile.jsx';
@@ -11,13 +11,18 @@ const WAYS = [['bigger100', 'Big files', 'Over 100 MB each', r => r[A.size] > 10
 const sum = l => l.reduce((t, r) => t + r[A.size], 0);
 
 export function Free({ app }) {
+  const [snap, setSnap] = useState(false);
   const { items, laptop: l, state, sort } = app, [way, setWay] = useState(null), safe = useMemo(() => l ? items.filter(r => state(r) === 2) : [], [items, l?.got]), st = l?.status || {}, [went, setWent] = useState(0), at = n(st['freed.at']), done = went > 0 && at > went, working = went > 0 && !done;
+  // Android's back button goes from a group to Free up, not all the way home.
+  useEffect(() => { if (!way) return; const b = e => { e.preventDefault(); setWay(null); }; addEventListener('goback', b); return () => removeEventListener('goback', b); }, [way]);
   if (way) return <Review app={app} way={way} rows={safe.filter(way[3])} onBack={() => setWay(null)} onGo={t => { setWent(t); setWay(null); }} />;
   return <section className="page-of free"><h1>Free up</h1>
     {(done || working) && <div className="gain"><strong>{done ? size(n(st.freed)) : 'Checking'}</strong><span>{done ? `freed. ${files(n(st['freed.files']))} left this phone${n(st['freed.kept']) ? `, ${num(n(st['freed.kept']))} stayed because a check failed or you kept them` : ''}.` : `Your laptop reads each copy again. Android then asks you to allow it.`}</span>{done && st['freed.error'] && <p className="warn">{explain(st['freed.error'])}</p>}</div>}
     <h2>Look through</h2><div className="ways">{Object.entries(KINDS).map(([k, t]) => { const x = t.rows(items); return <button key={k} disabled={!x.length} onClick={() => sort({ kind: k, ...t })}><span className="fan" aria-hidden="true">{x.slice(0, 3).map(r => <img key={r[A.id]} src={thumb(r[A.id])} alt="" />)}</span><b>{t.title}</b><small>{num(x.length)}, swipe to delete or keep</small><em>{size(sum(x))}</em></button>; })}</div>
     {l && <><h2 className="got"><Ticks n={2} />Safe on your laptop<small>{safe.length ? `${num(safe.length)} received and checked${n(st.last) ? `, last ${when(n(st.last))}` : ''}` : 'Nothing received yet'}</small></h2>
-      <div className="ways">{WAYS.map(w => { const x = safe.filter(w[3]); return <button key={w[0]} disabled={!x.length || working} onClick={() => setWay(w)}><span className="fan" aria-hidden="true">{x.slice(0, 3).map(r => <img key={r[A.id]} src={thumb(r[A.id])} alt="" />)}</span><b>{w[1]}</b><small>{num(x.length)}, {w[2][0].toLowerCase() + w[2].slice(1)}</small><em>{size(sum(x))}</em></button>; })}</div></>}
+      <div className="ways">{WAYS.map(w => { const x = safe.filter(w[3]); return <button key={w[0]} disabled={!x.length || working} onClick={() => setWay(w)}><span className="fan" aria-hidden="true">{x.slice(0, 3).map(r => <img key={r[A.id]} src={thumb(r[A.id])} alt="" />)}</span><b>{w[1]}</b><small>{num(x.length)}, {w[2][0].toLowerCase() + w[2].slice(1)}</small><em>{size(sum(x))}</em></button>; })}</div>
+      <button className="line snap-line" onClick={() => setSnap(true)}><Icon n="chat" /><span>Snapchat Memories<small>Move them to your laptop</small></span><Icon n="right" /></button></>}
+    {snap && <Dialog title="Move your Snapchat Memories" onClose={() => setSnap(false)}><ol className="steps"><li>In Snapchat, open your profile, the settings wheel, then <b>My Data</b>. Turn on <b>Export your Memories</b> and <b>Export JSON Files</b>, choose all time, and send the request.</li><li>Snapchat emails you when it is ready. Open that email <b>on your laptop</b> and download the ZIP files.</li><li>On the laptop, choose <b>Add photos</b>, then <b>Snapchat</b>.</li></ol><p className="hint">Delete them in Snapchat only after your laptop says the copies are checked.</p><div className="dialog-actions"><button className="btn primary" onClick={() => setSnap(false)}>Got it</button></div></Dialog>}
   </section>;
 }
 

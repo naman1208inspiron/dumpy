@@ -31,4 +31,12 @@ function due(plan, { last = 0, now = Date.now(), charging = null, changed = true
   const waiting = ready && p.charging && charging === false ? 'charger' : null;
   return { due: ready && !waiting, next, late, waiting };
 }
-module.exports = { due, clean, MODES, HOURS };
+// What a backup copies: everything, one kind only, or of the videos only the big ones. The same words travel to the phone.
+//   all   photos-big (all photos, big videos)   photos   videos   big (big videos and nothing else)
+const WHAT = ['all', 'photos-big', 'photos', 'videos', 'big'], BIG = 100e6;
+// Before 0.9.10 there was only "big files for now". It becomes the choice that leaves out the least.
+const whatOf = p => WHAT.includes(p?.what) ? p.what : p?.only === 'big' ? 'photos-big' : 'all';
+const wants = (what, kind, size) => kind === 'video' ? what === 'all' || what === 'videos' || (what !== 'photos' && size >= BIG) : what !== 'videos' && what !== 'big';
+/** Whether the new choice takes in anything the old one left out. */
+const wider = (a, b) => [['photo', 1], ['video', 1], ['video', BIG]].some(([k, n]) => wants(b, k, n) && !wants(a, k, n));
+module.exports = { due, clean, whatOf, wants, wider, MODES, HOURS, WHAT, BIG };
