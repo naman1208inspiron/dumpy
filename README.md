@@ -1,30 +1,83 @@
+<div align="center">
+
+<img src="build/icon.png" width="96" alt="Dumpy logo">
+
 # Dumpy
 
 **Bring your photos home. Get your phone back.**
 
-Dumpy copies the photos and videos on your phone to your own laptop, checks every copy, helps you free up the phone, and turns your year into something worth sharing. It is free, works offline and needs no account.
+Copies your phone's photos and videos to your own laptop, checks every copy, clears space on the phone, and turns your year into videos worth posting.
 
-![Dumpy's home screen: a globe made of photos](docs/images/home.jpg)
+Free. Works offline. No account, no cloud, no ads.
+
+[**Download for Windows**](https://github.com/naman1208inspiron/dumpy/releases/latest/download/Dumpy-Setup.exe) &nbsp;|&nbsp; [**Download for Android**](https://github.com/naman1208inspiron/dumpy/releases/latest/download/Dumpy-Android.apk) &nbsp;|&nbsp; [**Open on iPhone, iPad or Mac**](https://dumpyy.vercel.app/)
+
+<img src="docs/images/globe.webp" width="900" alt="Dumpy opens: photos fly together into a globe, and you go inside it">
+
+[**Watch the demo video**](docs/dumpy-demo.mp4)
+
+</div>
 
 ## Download
 
-| Your device | Download |
+| Your device | Get it |
 |---|---|
-| **Windows 10 or 11** | [**Dumpy-Setup.exe**](../../releases/latest/download/Dumpy-Setup.exe) |
-| **Android 11 or newer** | [**Dumpy-Android.apk**](../../releases/latest/download/Dumpy-Android.apk) |
+| **Windows 10 or 11** | [**Dumpy-Setup.exe**](https://github.com/naman1208inspiron/dumpy/releases/latest/download/Dumpy-Setup.exe), 124 MB |
+| **Android 11 or newer** | [**Dumpy-Android.apk**](https://github.com/naman1208inspiron/dumpy/releases/latest/download/Dumpy-Android.apk), 1 MB |
 | **iPhone, iPad and Mac** | [**Open Dumpy in Safari**](https://dumpyy.vercel.app/) and [install it from there](#install-on-iphone-ipad-or-mac) |
 
-Nothing to build. Download or open the link, and you are done. You can use the Android app alone, the laptop app alone, or both together.
+Nothing to build. You can use the Android app alone, the laptop app alone, or both together. All versions are under [Releases](https://github.com/naman1208inspiron/dumpy/releases).
+
+## See it
+
+### Clear your phone, safely
+
+Pick large, old or recent files, or everything. Bigger tiles are bigger files. A photo leaves the phone only if the laptop has a copy that passed its check.
+
+<img src="docs/images/free.jpg" width="900" alt="Free up space on the laptop: photos and videos drawn as tiles, larger files as larger tiles">
+
+### On your phone
+
+<table>
+<tr>
+<td align="center" width="33%"><img src="docs/images/phone-home.jpg" width="260" alt="Phone home screen saying all of it is safe"><br><b>See that everything is safe</b></td>
+<td align="center" width="33%"><img src="docs/images/phone-inside.webp" width="260" alt="Moving view from inside the photo globe"><br><b>Step inside your photos</b></td>
+<td align="center" width="33%"><img src="docs/images/phone-free.jpg" width="260" alt="Choosing photos to delete from the phone"><br><b>Make room again</b></td>
+</tr>
+</table>
+
+### Make a Rewind
+
+Turn a month or a year into a video or a carousel. There are 19 styles, with built-in music or your own song.
+
+<img src="docs/images/rewind.webp" width="900" alt="Three Rewind videos playing side by side in different styles">
+
+### Your year, unrolled
+
+Your photo year in pictures and numbers, on a strip of film you can share.
+
+<table>
+<tr>
+<td align="center" width="50%"><img src="docs/images/unrolled.webp" width="300" alt="The film strip of the year being pulled"></td>
+<td align="center" width="50%"><img src="docs/images/phone-year.jpg" width="300" alt="The finished picture of the year with its numbers"></td>
+</tr>
+</table>
+
+### Find anything
+
+Folder names become tags you can search, and the calendar takes you to any day.
+
+<img src="docs/images/photos.jpg" width="900" alt="Searching the gallery by folder name">
 
 ## Install on Windows
 
-1. Download [Dumpy-Setup.exe](../../releases/latest/download/Dumpy-Setup.exe) and open it.
+1. Download [Dumpy-Setup.exe](https://github.com/naman1208inspiron/dumpy/releases/latest/download/Dumpy-Setup.exe) and open it.
 2. If Windows says **Windows protected your PC**, click **More info**, then **Run anyway**. You see this because the installer is not signed with a paid certificate.
 3. Open Dumpy and choose the folder where your photos should live. Pick a drive with plenty of space.
 
 ## Install on Android
 
-1. On the phone, open this page and download [Dumpy-Android.apk](../../releases/latest/download/Dumpy-Android.apk).
+1. On the phone, open this page and download [Dumpy-Android.apk](https://github.com/naman1208inspiron/dumpy/releases/latest/download/Dumpy-Android.apk).
 2. Open the downloaded file. If Android asks, allow your browser to **install unknown apps**, then go back and tap **Install**.
 3. If Play Protect stops you, tap **More details**, then **Install anyway**. Dumpy is not in the Play Store, so Google does not know it.
 4. Open Dumpy and choose **Allow all** when it asks for photos and videos.
@@ -78,8 +131,6 @@ iPhone support is new and has had little testing. Photos that exist only in iClo
 | Checked backup, over Wi-Fi or cable | | By cable | Yes | |
 | Free up the phone after a checked backup | | By cable | Yes | |
 
-![Searching by folder name](docs/images/photos.jpg)
-
 ### Photos already on your laptop
 
 Choose **Import a folder**. Dumpy copies what is new and skips what it already has, so you can import the same folder again. Folder names such as `2019-05 Goa trip` become tags you can search for. Photos that do not say when they were taken wait in **No date**, where a year is enough and the month is optional.
@@ -122,3 +173,5 @@ No account, no ads, no tracking, no cloud. Your photos travel only between your 
 ## For developers
 
 See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+
+The photos and clips on this page come from [Pexels](https://www.pexels.com/). The full list is in [docs/images/SOURCES.md](docs/images/SOURCES.md).
