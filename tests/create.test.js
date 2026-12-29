@@ -5,6 +5,9 @@ test('the shared editor still has everything this app changes in it', () => {
   const app = page('js/app.js'), html = page('index.html'); assert.ok(!/\bStrewn\b/.test(app)); assert.ok(html.includes('host.js') && html.includes('host.css') && html.includes('choice.js') && html.includes("media-src 'self'")); assert.ok(html.indexOf('host.js') < html.indexOf('js/app.js'));
   const calls = new Set([...fs.readFileSync(path.join(WEB, 'js', 'source.js'), 'utf8').matchAll(/bridge\.(\w+)|call\('(\w+)'/g)].map(m => m[1] || m[2])), host = fs.readFileSync(path.join(__dirname, '../src/create/host.js'), 'utf8'); for (const c of calls) assert.match(host, new RegExp(`\\b${c}[:(]`), 'host.js lacks ' + c);
 });
+test('choosing only photos counts again on the page that asks when, and the ring shows while photos are looked through', () => {
+  const read = f => fs.readFileSync(path.join(__dirname, '../src/create', f), 'utf8'); assert.match(read('choice.js'), /window\.recount\(\)/); assert.match(page('js/app.js'), /window\.recount = /); assert.match(read('phone.css'), /\.working #scene\{display:block\}/);
+});
 test('list, pictures and saving', async t => {
   const dir = fs.mkdtempSync(path.join(process.env.PV_TEST_DIR || os.tmpdir(), 'pvc-')), cam = path.join(dir, 'phone', 'DCIM', 'Camera'), own = path.join(dir, 'phone', 'Pictures', 'Dumpy'); for (const d of [cam, own]) fs.mkdirSync(d, { recursive: true });
   const lib = new Library(path.join(dir, 'lib')), eng = new PhoneEngine(lib), a = new FolderAdapter(path.join(dir, 'phone')); t.after(async () => { await lib.whenIdle(); await lib.close(); fs.rmSync(dir, { recursive: true, force: true }); });

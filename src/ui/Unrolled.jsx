@@ -3,7 +3,7 @@ import { A } from './rows.js';
 import { H, W, framesOf, statsOf, strip } from './unrolled.js';
 import { Icon, calm, thumb, urls, useDarkChrome } from './lib.jsx';
 import { name as NAME } from '../name.json';
-export { yearOf, fewOf, seasonOf } from './unrolled.js';
+export { yearOf, fewOf, seasonOf, rewindOf } from './unrolled.js';
 
 // The year as one strip of film that is pulled up through the window, frame by frame. `spots(year)` answers with the
 // places photos were taken at and how many are still to be read; `onSave(name, 'share' | 'save', base64)` keeps a frame.

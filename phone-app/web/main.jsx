@@ -12,15 +12,15 @@ import { Scan } from './Scan.jsx';
 import { Sort } from './Sort.jsx';
 import { Reels } from '../../src/ui/Living.jsx';
 import { BackupChoice, planText, wants, whatText } from '../../src/ui/Plan.jsx';
-import { Unrolled, yearOf } from '../../src/ui/Unrolled.jsx';
-import { Hello, Invite, useInvite, useSettled } from '../../src/ui/Invite.jsx';
+import { Unrolled, rewindOf, yearOf } from '../../src/ui/Unrolled.jsx';
+import { Hello, Invite, useInvite } from '../../src/ui/Invite.jsx';
 import { A } from '../../src/ui/Gallery.jsx';
 import { Private, Count, Dialog, Icon, MONTHS, calm, files, num, size, thumb, when } from '../../src/ui/lib.jsx';
 import { name as NAME } from '../../src/name.json';
 
 // Held upright, a phone is narrow: the globe stands further back so it fits from side to side.
 const tall = innerWidth < innerHeight, far = tall ? Math.min(13.5, 5.6 * innerHeight / innerWidth * .98) : 7.6;
-const VIEWS = { home: { x: 0, y: tall ? .4 : .1, z: far * .9, fade: 1, dive: true }, full: { x: 0, y: 0, z: far * .92, fade: 1, dive: true }, gate: { x: 0, y: .36, z: far, fade: 1 } }, TUNE = { sharp: 2, room: tall ? .95 : 1.42 };
+const VIEWS = { home: { x: 0, y: tall ? .2 : .1, z: far * .9, fade: 1, dive: true }, full: { x: 0, y: 0, z: far * .92, fade: 1, dive: true }, gate: { x: 0, y: .36, z: far, fade: 1 } }, TUNE = { sharp: 2, room: tall ? .95 : 1.42 };
 export const n = v => Number(v) || 0;
 
 
@@ -45,7 +45,7 @@ function App() {
   useEffect(() => { const w = wait.current, b = s.bin; if (!w || !b?.at || b.at < w.since) return; wait.current = null; if (!b.ok) return; if (w.how === 'unbin') setGone(g => { const x = new Set(g); w.ids.forEach(i => x.delete(i)); return x; }); else { setGone(g => new Set([...g, ...w.ids])); if (w.how === 'bin') setBack30(w.ids); } w.then?.(); }, [s.bin?.at]);
   useEffect(() => { if (!back30) return; const t = setTimeout(() => setBack30(null), 7000); return () => clearTimeout(t); }, [back30]);
   const safe = useMemo(() => items.filter(has).length, [items, has]), sent = useMemo(() => new Set(s.sent), [String(s.sent)]), state = r => has(r) ? 2 : sent.has(r[A.name]) ? 1 : 0;
-  useEffect(() => { if (!intro) return; const t = setTimeout(() => setIntro(intro === 'gather' ? 'in' : ''), intro === 'gather' ? 3400 : 900); return () => clearTimeout(t); }, [intro]);
+  useEffect(() => { if (!intro) return; const t = setTimeout(() => setIntro(intro === 'gather' ? 'in' : ''), intro === 'gather' ? prefs.counted ? 2100 : 3400 : 900); if (intro === 'in' && items.length && !prefs.counted) setPrefs({ counted: 1 }); return () => clearTimeout(t); }, [intro, prefs.counted]);
   // A photo that the laptop has just confirmed flies onto the globe.
   const known = useRef(null), arrivals = useMemo(() => { const now = new Set(items.filter(has).slice(0, 400).map(r => r[A.id])), old = known.current; known.current = now; const id = old?.size && [...now].find(x => !old.has(x)); return id ? [{ src: thumb(id), id }] : []; }, [items, has]);
   const leave = useCallback(() => { globe.current?.inside(false); setFull(false); setInside(false); setGaze(null); }, []);
@@ -62,7 +62,7 @@ function App() {
   const shotList = useMemo(() => { if (!shot) return []; const m = new Map(items.map(r => [r[A.id], r])); return shot.list.map(i => m.get(i)).filter(Boolean); }, [shot, items]);
   return <div className="phone" data-intro={intro || undefined} data-bare={(bare && page === 'home') || undefined} data-page={gate || page}>
     <Scene items={shown} page={away ? 'create' : view} prefs={prefs} arrivals={arrivals} live={!gate && page === 'home' && !shot && !sort && !roll && !looking} api={globe} views={VIEWS} tune={TUNE} onOpen={open} onInside={v => { setInside(v); if (v) setFull(true); }} onGaze={setGaze} />
-    {intro === 'gather' && items.length > 0 && !gate && <div className="ph-opening" onPointerDown={() => { globe.current?.skip(); setIntro('in'); }}><strong><Count to={items.length} ms={2300} /></strong><span>moments on this phone</span></div>}
+    {intro === 'gather' && items.length > 0 && !gate && !prefs.counted && <div className="ph-opening" onPointerDown={() => { globe.current?.skip(); setIntro('in'); }}><strong><Count to={items.length} ms={2300} /></strong><span>moments on this phone</span></div>}
     {gate ? <Gate app={app} kind={gate} onClose={gate === 'photos' ? null : shut} /> : <main>{page === 'home' ? <Home app={app} bare={bare} gaze={gaze} onFull={() => setFull(true)} onLeave={leave} onInside={() => globe.current?.inside(true)} inside={inside} /> : page === 'free' ? <Free app={app} /> : page === 'photos' ? <Photos app={app} seen={seen} onOpen={(id, from, list) => setShot({ id, from, list: list.map(r => r[A.id]) })} loading={!rows} /> : <Settings app={app} />}</main>}
     {!gate && !bare && <nav className="tabs">{[['home', 'globe', 'Home'], ['photos', 'photos', 'Photos'], ['create', 'create', 'Create'], ['free', 'clean', 'Free up'], ['settings', 'settings', 'Settings']].map(([p, i, t]) => <button key={p} aria-current={page === p ? 'page' : undefined} onClick={() => { if (p === 'create') return app.create(); leave(); setPage(p); }}><Icon n={i} s={22} /><span>{t}</span></button>)}</nav>}
     {story && <Story list={story.list || shown} id={story.id} from={story.from} app={{ prefs, setPrefs, items }} spot={id => story.list ? story.from : page === 'home' ? globe.current?.spot(id) : null} where="phone" onLeave={() => {}} onClose={() => { globe.current?.hide(null); setStory(null); }} note={receipt} />}
@@ -97,15 +97,12 @@ const sendPlan = (l, p, battery) => { act('ask', `${l.hash}|plan|${[p.mode, p.ho
 function Home({ app, bare, gaze, onFull, onLeave, onInside, inside }) {
   const { s, items, laptop: l } = app; const st = l?.status || {}, wait = !!l?.asks.backup, on = s.sending || !!st.running, row = gaze && items.find(r => r[A.id] === gaze), what = l && planOf(l).what;
   const left = useMemo(() => l ? items.filter(r => app.state(r) !== 2 && wants(what, !!r[A.video], r[A.size])).length : 0, [items, l?.got, what, s.sent?.length]);
-  const settled = useSettled(l && s.on && !on && !wait && items.length ? left ? 'left' : 'done' : '');
   if (bare) return <div className="around"><button className="glass" onClick={onLeave}><Icon n="left" s={18} />Back</button><b>{row ? `${MONTHS[+row[A.at].slice(5, 7) - 1]} ${row[A.at].slice(0, 4)}` : ''}</b>{!inside && <button className="glass" onClick={onInside}>Go inside</button>}<p><i data-way={inside ? 'out' : 'in'} aria-hidden="true" />{inside ? 'Pinch to step out, drag to look around' : 'Spread two fingers to go inside'}</p></div>;
   if (!l || !s.on) return <Alone app={app} onFull={onFull} />;
-  const head = on ? 'Backing up' : !items.length ? 'Ready when you are' : left ? `${num(left)} left to back up` : 'All backed up';
-  const line = s.sending && s.files ? `${files(s.files)} sent, ${size(s.bytes)}` : !s.wifi ? 'This phone is not on Wi-Fi.' : !l.here ? 'Your laptop is away.' : st.hold === 'charger' ? 'Waiting for the charger.' : st.error && !on ? explain(st.error) : n(st.last) ? `Last backup ${when(n(st.last))}` : 'Your laptop is connected.';
+  const line = s.sending && s.files ? `${files(s.files)} sent, ${size(s.bytes)}` : on ? 'Copying to your laptop.' : !s.wifi ? 'This phone is not on Wi-Fi.' : !l.here ? 'Your laptop is away.' : st.hold === 'charger' ? 'Waiting for the charger.' : st.error && !on ? explain(st.error) : !items.length ? 'Your laptop is connected.' : left ? n(st.last) ? `New photos since the last backup ${when(n(st.last))}.` : 'Nothing is backed up yet.' : 'All backed up.';
   return <section className="ph-home"><Top app={app} onFull={onFull} />
-    <div className="says" key={settled ? 1 : 0} data-settled={settled || undefined}>{settled ? <Moments items={items} /> : <><h1>{head}</h1><p className="quiet" data-away={!l.here || undefined}><i />{line}</p></>}
-      {!settled && <div className="do"><button className="big" disabled={on || wait || !l.here} onClick={() => act('ask', `${l.hash}|backup|${Date.now()}`)}><Icon n="backup" />{on ? 'Backing up' : wait ? 'Asking your laptop' : 'Back up now'}</button></div>}
-      <Look app={app}>{settled && <button className="small" disabled={!l.here} onClick={() => act('ask', `${l.hash}|backup|${Date.now()}`)}><Icon n="backup" s={18} />{l.here ? 'Back up' : 'Laptop away'}</button>}</Look></div></section>;
+    <div className="says"><Moments items={items}><button className="small" disabled={on || wait || !l.here} onClick={() => act('ask', `${l.hash}|backup|${Date.now()}`)}><Icon n="backup" s={18} />{on ? 'Backing up' : wait ? 'Asking' : 'Back up'}</button></Moments>
+      <p className="quiet" role="status" data-away={!l.here || undefined}><i />{line}</p><Look app={app} /></div></section>;
 }
 const Top = ({ app, onFull }) => <header><b>{NAME}</b><button className="glass" onClick={() => { onFull(); app.enter(); }}><Icon n="globe" s={18} />Go inside</button><button className="glass round" aria-label="Full screen globe" onClick={onFull}><Icon n="expand" s={19} /></button></header>;
 // Home for someone without a laptop, before one is connected, or while the person has turned the backup off.
@@ -117,11 +114,11 @@ function Alone({ app, onFull }) {
       <Look app={app} />{l && <div className="do"><button className="big" onClick={() => act('on')}><Icon n="backup" />Turn backup on</button></div>}</div></section>;
 }
 export const KINDS = { shots: { title: 'Screenshots', rows: l => l.filter(r => r.shot) }, big: { title: 'Big files', rows: l => l.filter(r => r[A.size] >= 50e6).sort((a, b) => b[A.size] - a[A.size]) } };
-const Moments = ({ items, off }) => { const first = items.findLast?.(r => !r[A.undated])?.[A.at] || items.at(-1)?.[A.at]; return <><h1>{items.length ? `${num(items.length)} moments` : 'Ready when you are'}</h1><p>{off ? 'Backup to your laptop is off.' : items.length ? `Going back to ${MONTHS[+first.slice(5, 7) - 1]} ${first.slice(0, 4)}.` : 'Photos you take show up here.'}</p></>; };
-// Something to look at: this day in earlier years, one full day, and the year.
-function Look({ app, children }) {
-  const y = yearOf(app.whole), seen = app.prefs.asked1 === y;
-  return <div className="look-at"><Reels items={app.shown} onOpen={app.story} />{y && !seen && <button className="card roll" onClick={() => { app.setPrefs({ asked1: y }); app.roll(); }}><b>{y}, unrolled</b><span>Your year in pictures and numbers</span></button>}{(children || (y && seen)) && <div className="around-now">{children}{y && seen && <button className="small red" onClick={app.roll}><Icon n="reel" s={18} />{y}, unrolled</button>}</div>}</div>;
+const Moments = ({ items, off, children }) => { const first = items.findLast?.(r => !r[A.undated])?.[A.at] || items.at(-1)?.[A.at]; const h = <h1>{items.length ? `${num(items.length)} moments` : 'Ready when you are'}</h1>; return children ? <div className="count-row">{h}{children}</div> : <>{h}<p>{off ? 'Backup to your laptop is off.' : items.length ? `Going back to ${MONTHS[+first.slice(5, 7) - 1]} ${first.slice(0, 4)}.` : 'Photos you take show up here.'}</p></>; };
+// Something to look at: this day in earlier years, the year from 15 December on, and a rewind of the year or of last month.
+function Look({ app }) {
+  const y = yearOf(app.whole), seen = app.prefs.asked1 === y, film = useMemo(() => rewindOf(app.shown, yearOf(app.shown)), [app.shown]);
+  return <div className="look-at"><Reels items={app.shown} onOpen={app.story} />{y && !seen && <button className="card roll" onClick={() => { app.setPrefs({ asked1: y }); app.roll(); }}><b>{y}, unrolled</b><span>Your year in pictures and numbers</span></button>}{(film || (y && seen)) && <div className="around-now">{film && <button className="small" onClick={() => { if (y) app.setPrefs({ asked2: y }); app.create('recap:' + film.about); }}><Icon n="play" s={18} />{film.label}</button>}{y && seen && <button className="small red" onClick={app.roll}><Icon n="reel" s={18} />{y}, unrolled</button>}</div>}</div>;
 }
 export const explain = e => ({ DEVICE_GONE: 'The connection dropped during the last backup. It goes on by itself.', NO_SPACE: 'Your laptop is full.', BUSY: 'Your laptop is busy with something else.' })[e] || e;
 

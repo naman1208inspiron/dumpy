@@ -1,6 +1,6 @@
 /* The phone editor laid out for a laptop: picture on the left, choices on the right. */
-html,body{background:transparent;color-scheme:dark}#scene{display:none}#app{max-width:none}.home>.top,.home>.push,.home>.switch{display:none}
-.home{background:none!important;padding:26px max(48px,calc(50vw - 590px)) 48px;scrollbar-width:none}.home .head h1{font-size:44px;letter-spacing:-.04em}.start .kinds{grid-template-columns:repeat(6,minmax(0,1fr));gap:18px}.art{height:168px}.k-birthday q{font-size:46px}.kind:hover .art{transform:translateY(-4px)}
+html,body{background:transparent;color-scheme:dark}body:not(.working) #scene{display:none}.working #scene{display:block;-webkit-mask-image:linear-gradient(transparent,#000 26%);mask-image:linear-gradient(transparent,#000 26%)}.working #ring{top:34%;scale:1.25}#app{max-width:none}.home>.top,.home>.push,.home>.switch{display:none}
+.home{background:none!important;padding:26px max(48px,calc(50vw - 590px)) 48px;scrollbar-width:none}.home .head h1{font-size:44px;letter-spacing:-.04em}.start .kinds{grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}.art,.k-video .art{height:230px}.early .art{height:168px}.k-birthday q{font-size:46px}.kind:hover .art{transform:translateY(-4px)}
 .home.ask{padding-inline:max(48px,calc(50vw - 300px))}.ask>.glass{padding:22px}.ask .head .icon{margin-left:-50px}.ask .shelf{margin-inline:0}
 .shelf{margin:0;padding:2px 0 8px}.recap{width:150px;height:212px;transition:transform .25s cubic-bezier(.2,.9,.3,1)}.recap:hover{transform:translateY(-5px)}.recap.year{width:300px}
 .work{max-width:640px;margin:auto;justify-content:center}
@@ -10,7 +10,7 @@ html,body{background:transparent;color-scheme:dark}#scene{display:none}#app{max-
 .sheet .tiles{grid-auto-flow:row;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));grid-template-rows:none;overflow:visible}.sheet .tile{height:auto}.sheet .pic{width:66px}.sheet .look canvas{height:auto;width:168px}.sheet .look{width:168px}
 .sheet .hint{min-height:0;padding:10px 20px 0}.stage canvas{border-radius:10px;box-shadow:0 30px 80px -30px #000}.edit.film .stage canvas{border-radius:22px}
 button:hover:not(:disabled){filter:brightness(1.12)}.done{background:rgba(6,6,8,.9);backdrop-filter:blur(30px)}.making{align-items:center}.making .bar,.making .second{width:min(420px,80%)}
-@media(max-width:1180px){.start .kinds{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:900px){.home{padding-inline:28px}.edit{grid-template-columns:minmax(0,1fr) 350px}}
-@media(max-height:760px){.home{padding-top:14px}.recap{height:172px}.art{height:140px}.chip{min-height:50px}}
+@media(max-width:900px){.home{padding-inline:28px}.edit{grid-template-columns:minmax(0,1fr) 350px}}
+@media(max-height:760px){.home{padding-top:14px}.recap{height:172px}.art,.k-video .art{height:180px}.early .art{height:140px}.chip{min-height:50px}}
 
 .film .row.pair{flex-wrap:wrap;overflow:visible}

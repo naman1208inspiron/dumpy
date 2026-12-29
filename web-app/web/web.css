@@ -16,3 +16,4 @@
 
 .nudge{gap:14px}.nudge span{flex:1}.nudge .no{color:var(--soft);font-weight:500}.gate .steps{margin:0 0 8px;font-size:17px}
 .gate.place small{text-align:left}.wait{display:block;height:4px;border-radius:2px;background:#ffffff1f;overflow:hidden;margin:6px 0 24px}.wait::after{content:'';display:block;width:35%;height:100%;border-radius:2px;background:var(--focus);animation:wait 1.4s ease-in-out infinite alternate}@keyframes wait{to{transform:translateX(186%)}}@media(prefers-reduced-motion:reduce){.wait::after{animation:none;width:100%}}
+.cards:empty{display:none}

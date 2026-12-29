@@ -7,6 +7,6 @@ Two repositories:
 
 **Update the web app:** `node web-app/build.mjs`, copy `web-app/dist` into the DumpyWeb folder (keep `.git`, `.gitignore`, `.vercel` and `vercel.json`), commit and push.
 
-**Windows and Android:** in **dumpy**, Releases, **Create a new release**, tag `v0.9.11`. Attach `Dumpy-Setup.exe` and `Dumpy-Android.apk` from `github-release` and keep these names. The download page looks for them at the `releases` address in `web-app/site.json`. That repository must be public, or nobody else can download them.
+**Windows and Android:** in **dumpy**, Releases, **Create a new release**, tag `v0.9.12`. Attach `Dumpy-Setup.exe` and `Dumpy-Android.apk` from `github-release` and keep these names. The download page looks for them at the `releases` address in `web-app/site.json`. That repository must be public, or nobody else can download them.
 
 Do not change the web address later. The photos people added belong to that address.

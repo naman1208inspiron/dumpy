@@ -84,3 +84,5 @@ input[role=switch]{appearance:none;flex:none;width:52px;height:32px;border-radiu
 
 .ph-grid .now button svg{position:static;inset:auto;flex:none;margin:0}
 .ph-grid .now button{display:flex;align-items:center;gap:7px}
+.count-row{display:flex;align-items:center;justify-content:space-between;gap:14px;pointer-events:auto}.count-row h1{min-width:0;font-size:clamp(27px,8.2vw,34px)}.count-row .small{flex:none;white-space:nowrap}.around-now .small{white-space:nowrap;padding:0 12px}
+.ph-home>header{gap:8px}

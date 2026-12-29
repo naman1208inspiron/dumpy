@@ -54,9 +54,9 @@ Pick large, old or recent files, or everything. Bigger tiles are bigger files. A
 
 Turn a month or a year into a video or a carousel. There are 19 styles, with built-in music or your own song.
 
-**Daily vlog:** a day, a weekend or a trip as one film. Photos and videos change on the beat, you can mix your own beat, and you can record your voice over it.
+On the phone's Home there is always one to play: the year from 15 December to the end of January, and last month's for the rest of the year.
 
-**Stories:** simple pages for every day, birthdays and anniversaries.
+You can also make a **Story** or a **Carousel**. A daily vlog, birthday pages and anniversary pages are under **More to try**, and are still being worked on.
 
 <img src="docs/images/rewind.webp" width="900" alt="Three Rewind videos playing side by side in different styles">
 
@@ -175,7 +175,7 @@ One Windows laptop can hold several phones, Android and iPhone together. Add eac
 |---|---|---|---|---|
 | Photo globe, stories and gallery | Yes | Yes | Yes | Yes |
 | Your year, unrolled: your photo year in pictures and numbers | Yes | Yes | Yes | Yes |
-| Rewind videos, daily vlogs, stories and carousels, with built-in music or your own song | Yes | Yes | Yes | Yes, music needs version 26 |
+| Rewind videos, stories and carousels, with built-in music or your own song | Yes | Yes | Yes | Yes, music needs version 26 |
 | Swipe away screenshots, look through big files | Yes | | Yes | |
 | Import folders, with folder names as tags | | Yes | Yes | |
 | Copy your Snapchat Memories, with dates, places and photo captions | | Yes | Yes | |
