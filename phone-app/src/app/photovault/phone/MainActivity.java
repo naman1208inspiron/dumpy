@@ -56,7 +56,7 @@ public final class MainActivity extends Activity {
         android.widget.Button b = new android.widget.Button(this); b.setText(R.string.again); b.setOnClickListener(v -> recreate()); l.addView(b); setContentView(l);
     }
     @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); b.putBoolean("asked", asked); b.putBoolean("adding", adding); }
-    @Override protected void onStart() { super.onStart(); visible = true; web.onResume(); web.evaluateJavascript("window.away&&window.away(false)", null); ShareService.screen = this::news; if (MediaPhotos.allowed(this) && wanted() && store.on() && ShareService.live == null) ShareService.start(this); news(); }
+    @Override protected void onStart() { super.onStart(); visible = true; web.onResume(); web.evaluateJavascript("window.away&&window.away(false)", null); ShareService.screen = this::news; if (MediaPhotos.allowed(this)) app.strewn.Ahead.start(this); if (MediaPhotos.allowed(this) && wanted() && store.on() && ShareService.live == null) ShareService.start(this); news(); }
     /** Coming back from Create to one of the other pages. */
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); String p = i.getStringExtra("page"); if (p != null && p.matches("[a-z]{1,12}")) web.evaluateJavascript("window.goPage&&window.goPage('" + p + "')", null); }
     @Override protected void onStop() { visible = false; web.onPause(); ShareService.screen = null; ShareService s = ShareService.live; if (s != null && !isChangingConfigurations()) s.server.hideCode(); super.onStop(); }

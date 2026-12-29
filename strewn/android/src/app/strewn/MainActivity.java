@@ -49,7 +49,7 @@ public final class MainActivity extends Activity {
     @SuppressLint({ "SetJavaScriptEnabled", "AddJavascriptInterface" })
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state); library = new Library(this); String hidden = getIntent().getStringExtra("without"); if (hidden != null) library.without = new HashSet<>(Arrays.asList(hidden.split(","))); worker.execute(() -> { File[] old = parts().listFiles(); if (old != null) for (File f : old) f.delete(); });
-        open(getSystemService(android.app.ActivityManager.class).isLowRamDevice());
+        if (!access().equals("none")) Ahead.start(this); open(getSystemService(android.app.ActivityManager.class).isLowRamDevice());
     }
     /** Opens the page. `light` asks it to use less memory. */
     @SuppressLint({ "SetJavaScriptEnabled", "AddJavascriptInterface" })
@@ -108,6 +108,8 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public String access() { return MainActivity.this.access(); }
         @JavascriptInterface public void ask(int id) { runOnUiThread(() -> { asking = id; requestPermissions(wanted(), 1); }); }
         @JavascriptInterface public void settings() { runOnUiThread(() -> startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getPackageName(), null)))); }
+        /** The page asks this app what is in a photo, instead of looking itself. */
+        @JavascriptInterface public boolean measures() { return true; }
         /** Which reminder was tapped to open the app: "week", "month", "year" or nothing. */
         @JavascriptInterface public String opened() { Intent i = getIntent(); String a = i == null ? null : i.getStringExtra("about"); if (a == null) return ""; i.removeExtra("about"); return a; }
         @JavascriptInterface public boolean reminding() { return Reminder.on(MainActivity.this); }
@@ -182,6 +184,8 @@ public final class MainActivity extends Activity {
                 switch (path) {
                     case "/phone/list": return reply(200, "application/json", library.list(Long.parseLong(u.getQueryParameter("from")), Long.parseLong(u.getQueryParameter("to"))).getBytes("UTF-8"), null);
                     case "/phone/thumb": { Bitmap b = library.thumb(u.getQueryParameter("id"), size(u)); String faces = u.getQueryParameter("faces") == null ? null : Integer.toString(Library.faces(b)); return reply(200, "image/jpeg", Library.jpeg(b, 85), faces); }
+                    case "/phone/measured": return reply(200, "text/plain", Ahead.all(MainActivity.this), null);
+                    case "/phone/measure": return reply(200, "text/plain", Ahead.of(MainActivity.this, library, u.getQueryParameter("id")).getBytes("UTF-8"), null);
                     case "/phone/photo": return reply(200, "image/jpeg", Library.jpeg(library.photo(u.getQueryParameter("id"), size(u)), 93), null);
                     case "/phone/frame": return reply(200, "image/jpeg", Library.jpeg(library.frame(u.getQueryParameter("id"), Long.parseLong(u.getQueryParameter("at")), size(u)), 90), null);
                     case "/phone/video": return film(u.getQueryParameter("id"), r.getRequestHeaders());

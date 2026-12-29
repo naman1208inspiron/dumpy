@@ -54,7 +54,9 @@ Pick large, old or recent files, or everything. Bigger tiles are bigger files. A
 
 Turn a month or a year into a video or a carousel. There are 19 styles, with built-in music or your own song.
 
-On the phone's Home there is always one to play: the year from 15 December to the end of January, and last month's for the rest of the year.
+On the phone's Home there is always one to play: the year's rewind from 15 December, and last month's beside it from February. The year's rewind stays there until the next one is ready.
+
+Dumpy looks through your new photos quietly while it is open, so a rewind starts within seconds.
 
 You can also make a **Story** or a **Carousel**. A daily vlog, birthday pages and anniversary pages are under **More to try**, and are still being worked on.
 

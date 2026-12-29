@@ -95,6 +95,12 @@ function useGlint() {
   useEffect(() => { let raf = 0, x = 0, y = 0; const f = e => { x = e.clientX; y = e.clientY; raf ||= requestAnimationFrame(() => { raf = 0; for (const el of document.querySelectorAll('.rail,.home-panel,.home .notice,.choice')) { const r = el.getBoundingClientRect(); el.style.setProperty('--mx', `${x - r.x}px`); el.style.setProperty('--my', `${y - r.y}px`); } }); }; addEventListener('pointermove', f, { passive: true }); return () => { removeEventListener('pointermove', f); cancelAnimationFrame(raf); }; }, []);
 }
 
+// Looks at new photos for Create ahead of time, in a page nobody sees. It goes away when it is done, and comes back after new photos.
+function Early({ n, quiet }) {
+  const [on, setOn] = useState(false), done = useRef(0), f = useRef(); useEffect(() => { if (quiet || !n || done.current === n) { setOn(false); return; } const t = setTimeout(() => setOn(true), 5000), end = e => { if (e.origin === 'vault://create' && e.source === f.current?.contentWindow && 'looked' in e.data) { done.current = n; setOn(false); } }; addEventListener('message', end); return () => { clearTimeout(t); removeEventListener('message', end); }; }, [n, quiet]);
+  return on ? <iframe ref={f} className="unseen" aria-hidden="true" tabIndex={-1} title="" src="vault://create/early.html" /> : null;
+}
+
 // The photo dump editor. It stays open behind other pages while it is still making a video.
 function Studio({ app }) {
   const on = app.page === 'create', [busy, setBusy] = useState(false), ref = useRef(), src = useRef(''), glow = glowOf(app.prefs)[0], ids = [...new Set(app.open.map(r => r[A.person]))].join();
@@ -195,7 +201,7 @@ function App() {
   const scenePage = explore ? 'explore' : work && full ? 'work' : page, home = scenePage === 'backup' || explore;
   return <div className={intro && page === 'backup' ? `app intro ${intro}` : 'app'} data-page={explore ? 'explore' : page} data-story={story ? '' : undefined}><Scene api={globe} items={world} year={explore ? year : ''} live={home && !story && !rolled} page={scenePage} prefs={prefs} arrivals={people.every(p => p.shared) ? app.moments.strip : []} onOpen={(id, from) => { globe.current?.hide(id); setStory({ id, from }); }} onGaze={setGaze}
       onInside={v => { setWithin(v); if (v && !exploring.current) setExplore('dive'); else if (!v && exploring.current === 'dive') leaveGlobe(); }} />{intro === 'gather' && page === 'backup' && loaded && <Opening items={world} onEnd={skip => { if (skip) globe.current?.skip(); setIntro('in'); }} />}<div className="drag" /><Rail nav={nav} page={page} live={job === 'import'} onGo={k => { go(k); setFull(false); }} />
-    <Studio app={app} />
+    <Studio app={app} /><Early n={items.length} quiet={!!work || !!intro || page === 'create'} />
     <main><div className="page">{page === 'clean' && <Clean app={app} />}{page === 'backup' && <Backup app={app} />}
       {page === 'photos' && <Gallery key="p" app={app} title="Photos" list={shown} tools={<button className="btn quiet" onClick={app.importFolder} title="Import a folder"><Icon n="folder" s={18} /><span className="wide">Import a folder</span></button>} top={who && <div className="under-bar">{who}</div>} empty={<><h2>Your library is empty</h2><p>Connect your phone and back it up to see your photos here.</p><div className="row"><button className="btn primary" onClick={() => go('backup')}>Go to Home</button><button className="btn" onClick={app.importFolder}>Import a folder</button></div></>} />}
       {page === 'undated' && <Review app={app} list={undated} who={who} />}

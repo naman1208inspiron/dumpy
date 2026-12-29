@@ -15,7 +15,8 @@ test('a year needs enough photos; early in January the last one counts', () => {
 });
 test('Home offers the year in its season, and the last full month otherwise', () => {
   const days = (m, n) => Array.from({ length: n }, (_, i) => row(m + i, `${m}-${String(1 + i % 28).padStart(2, '0')}T10:00:00`)), l = [...days('2027-03', 15), ...days('2027-02', 5), ...days('2027-01', 20)], at = (y, m, d) => new Date(y, m, d);
-  assert.deepEqual(U.rewindOf(l, 2026, at(2026, 11, 20)), { about: '2026', label: '2026 rewind' }); assert.deepEqual(U.rewindOf(l, null, at(2027, 3, 1)), { about: '2027-03', label: 'March rewind' });
-  assert.equal(U.rewindOf(l, null, at(2027, 2, 31)).about, '2027-01', 'a month with few photos is passed over, and this month is not over yet'); assert.equal(U.rewindOf([], null, at(2027, 3, 1)), null);
+  const of = (...a) => U.rewindsOf(...a).map(x => x.about); assert.deepEqual(U.rewindsOf(l, 2026, at(2026, 11, 20)), [{ about: '2026', label: '2026 rewind' }]); assert.deepEqual(U.rewindsOf(l, null, at(2027, 3, 1)), [{ about: '2027-03', label: 'March rewind' }]);
+  const old = [...l, ...days('2026-05', 28)]; assert.deepEqual(of(old, null, at(2027, 3, 1)), ['2027-03', '2026'], 'last year stays beside the month'); assert.deepEqual(of(old, null, at(2027, 11, 14)), ['2027-03', '2026']); assert.deepEqual(of(old, 2027, at(2027, 11, 15)), ['2027']);
+  assert.equal(of(l, null, at(2027, 2, 31))[0], '2027-01', 'a month with few photos is passed over, and this month is not over yet'); assert.deepEqual(of([], null, at(2027, 3, 1)), []);
 });
 test.after(() => fs.rmSync(out, { recursive: true, force: true }));

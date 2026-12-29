@@ -12,7 +12,7 @@ import { Scan } from './Scan.jsx';
 import { Sort } from './Sort.jsx';
 import { Reels } from '../../src/ui/Living.jsx';
 import { BackupChoice, planText, wants, whatText } from '../../src/ui/Plan.jsx';
-import { Unrolled, rewindOf, yearOf } from '../../src/ui/Unrolled.jsx';
+import { Unrolled, rewindsOf, yearOf } from '../../src/ui/Unrolled.jsx';
 import { Hello, Invite, useInvite } from '../../src/ui/Invite.jsx';
 import { A } from '../../src/ui/Gallery.jsx';
 import { Private, Count, Dialog, Icon, MONTHS, calm, files, num, size, thumb, when } from '../../src/ui/lib.jsx';
@@ -117,8 +117,8 @@ export const KINDS = { shots: { title: 'Screenshots', rows: l => l.filter(r => r
 const Moments = ({ items, off, children }) => { const first = items.findLast?.(r => !r[A.undated])?.[A.at] || items.at(-1)?.[A.at]; const h = <h1>{items.length ? `${num(items.length)} moments` : 'Ready when you are'}</h1>; return children ? <div className="count-row">{h}{children}</div> : <>{h}<p>{off ? 'Backup to your laptop is off.' : items.length ? `Going back to ${MONTHS[+first.slice(5, 7) - 1]} ${first.slice(0, 4)}.` : 'Photos you take show up here.'}</p></>; };
 // Something to look at: this day in earlier years, the year from 15 December on, and a rewind of the year or of last month.
 function Look({ app }) {
-  const y = yearOf(app.whole), seen = app.prefs.asked1 === y, film = useMemo(() => rewindOf(app.shown, yearOf(app.shown)), [app.shown]);
-  return <div className="look-at"><Reels items={app.shown} onOpen={app.story} />{y && !seen && <button className="card roll" onClick={() => { app.setPrefs({ asked1: y }); app.roll(); }}><b>{y}, unrolled</b><span>Your year in pictures and numbers</span></button>}{(film || (y && seen)) && <div className="around-now">{film && <button className="small" onClick={() => { if (y) app.setPrefs({ asked2: y }); app.create('recap:' + film.about); }}><Icon n="play" s={18} />{film.label}</button>}{y && seen && <button className="small red" onClick={app.roll}><Icon n="reel" s={18} />{y}, unrolled</button>}</div>}</div>;
+  const y = yearOf(app.whole), seen = app.prefs.asked1 === y, films = useMemo(() => rewindsOf(app.shown, yearOf(app.shown)), [app.shown]);
+  return <div className="look-at"><Reels items={app.shown} onOpen={app.story} />{y && !seen && <button className="card roll" onClick={() => { app.setPrefs({ asked1: y }); app.roll(); }}><b>{y}, unrolled</b><span>Your year in pictures and numbers</span></button>}{(films.length > 0 || (y && seen)) && <div className="around-now">{films.map(f => <button className="small" key={f.about} onClick={() => { if (y) app.setPrefs({ asked2: y }); app.create('recap:' + f.about); }}><Icon n="play" s={18} />{f.label}</button>)}{y && seen && <button className="small red" onClick={app.roll}><Icon n="reel" s={18} />{y}, unrolled</button>}</div>}</div>;
 }
 export const explain = e => ({ DEVICE_GONE: 'The connection dropped during the last backup. It goes on by itself.', NO_SPACE: 'Your laptop is full.', BUSY: 'Your laptop is busy with something else.' })[e] || e;
 

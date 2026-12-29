@@ -21,13 +21,13 @@ export function placesOf(spots) {
 /** The year to look back on: from 15 December until the end of January, every year. Null for the rest of the year. */
 export const seasonOf = (now = new Date()) => now.getMonth() === 0 ? now.getFullYear() - 1 : now.getMonth() === 11 && now.getDate() >= 15 ? now.getFullYear() : null;
 export const yearOf = (list, now = new Date()) => { const y = seasonOf(now), many = x => { let n = 0; for (const r of list) if (r[A.at].startsWith(x) && !r[A.undated] && ++n >= 24) return true; return false; }; return y && many(y) ? y : null; };
-/** The rewind to offer on Home: the year while it is being looked back on, and otherwise the last full month with enough photos.
-    `about` is what Create is told. */
-export const rewindOf = (list, year, now = new Date()) => {
-  if (year) return { about: String(year), label: `${year} rewind` };
+/** The rewinds to offer on Home: the year while it is being looked back on. After that the last full month with enough photos comes
+    first, and the year stays beside it until 15 December brings the next one. `about` is what Create is told. */
+export const rewindsOf = (list, year, now = new Date()) => {
+  const whole = y => ({ about: String(y), label: `${y} rewind` }), last = now.getFullYear() - 1; if (year) return [whole(year)]; const l = [], old = String(last); let many = 0; for (const r of list) if (!r[A.undated] && r[A.at].startsWith(old)) many++;
   const n = new Map(); for (const r of list) if (!r[A.undated]) { const m = r[A.at].slice(0, 7); n.set(m, (n.get(m) || 0) + 1); }
-  for (let i = 1; i < 13; i++) { const d = new Date(now.getFullYear(), now.getMonth() - i, 1), m = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; if (n.get(m) >= 12) return { about: m, label: `${MONTHS[d.getMonth()]} rewind` }; }
-  return null;
+  for (let i = 1; i < 13; i++) { const d = new Date(now.getFullYear(), now.getMonth() - i, 1), m = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; if (n.get(m) >= 12) { l.push({ about: m, label: `${MONTHS[d.getMonth()]} rewind` }); break; } }
+  if (many >= 24) l.push(whole(last)); return l;
 };
 /** For people who add photos by hand: a few are enough, and any year will do. Answers { year, n }, the newest year that has `need` photos, or else the fullest one. */
 export const fewOf = (list, need) => { const m = new Map(); for (const r of list) if (!r[A.undated]) { const y = +r[A.at].slice(0, 4); m.set(y, (m.get(y) || 0) + 1); } const l = [...m].map(([year, n]) => ({ year, n })).sort((a, b) => b.year - a.year); return l.find(x => x.n >= need) || l.sort((a, b) => b.n - a.n)[0] || null; };

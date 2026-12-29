@@ -498,7 +498,7 @@ function createWindow(hidden) {
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', e => e.preventDefault());
   // Electron cannot say that a page inside the page has ended, so its process is remembered when it opens.
-  win.webContents.on('did-frame-navigate', (_e, url, _c, _s, main, pid, id) => { if (!main && url.startsWith('vault://create/')) editor = webFrameMain.fromId(pid, id)?.osProcessId || 0; });
+  win.webContents.on('did-frame-navigate', (_e, url, _c, _s, main, pid, id) => { if (!main && url.startsWith('vault://create/') && !url.includes('/early.html')) editor = webFrameMain.fromId(pid, id)?.osProcessId || 0; });
   // If Windows ends the page itself, it opens again. Copying runs elsewhere and is not touched.
   let ends = 0; win.webContents.on('render-process-gone', (_e, d) => { if (d.reason === 'clean-exit' || quitting || ++ends > 5) return; giving?.stop(); giving = null; awake(false); setTimeout(() => { if (win && !win.isDestroyed()) win.webContents.reload(); }, 800); });
   win.once('ready-to-show', () => { if (!hidden) win.show(); });
