@@ -24,7 +24,7 @@ Free. Works offline. No account, no cloud, no ads.
 | **Android 11 or newer** | [**Dumpy-Android.apk**](https://github.com/naman1208inspiron/dumpy/releases/latest/download/Dumpy-Android.apk), 1 MB |
 | **iPhone, iPad and Mac** | [**Open Dumpy in Safari**](https://dumpyy.vercel.app/) and [install it from there](#install-on-iphone-ipad-or-mac) |
 
-Nothing to build. You can use the Android app alone, the laptop app alone, or both together. All versions are under [Releases](https://github.com/naman1208inspiron/dumpy/releases).
+Nothing to build. You can use the Android app alone, the laptop app alone, or both together. **Not sure how your phone and computer connect?** [See every combination](#connect-your-phone-and-your-computer). All versions are under [Releases](https://github.com/naman1208inspiron/dumpy/releases).
 
 ## Dumpy in a minute
 
@@ -110,21 +110,64 @@ Install it first and add your photos afterwards. The installed app keeps its own
 
 Your photos are never uploaded. This version makes smaller copies inside the app on your own device, so it is for looking back and making things. **It is not a backup** and cannot free up space.
 
-## Connect the phone and the laptop
+## Connect your phone and your computer
 
-1. Put both on the same Wi-Fi.
-2. On the laptop, choose **Add a phone**. It shows a square code. On the phone, tap **Connect my laptop**, then **Scan the laptop**.
-3. Point the camera at the square. That's it: new photos are copied over Wi-Fi. No camera? Both sides also offer a short code to type.
+Find your pair, then follow its steps.
 
-For the first big backup a USB cable is faster. Connect it, unlock the phone and choose **File transfer**.
+| | Windows laptop | Mac |
+|---|---|---|
+| **Android phone** | **Wi-Fi or USB cable.** Full backup, and you can free up the phone. [Steps](#android-phone-and-windows-laptop) | **No connection.** Use Dumpy on each one separately. [What works](#android-phone-and-mac) |
+| **iPhone or iPad** | **USB cable only, not Wi-Fi.** Full backup, and you can free up the phone. [Steps](#iphone-or-ipad-and-windows-laptop) | **No connection.** Use Dumpy on each one separately. [What works](#iphone-or-ipad-and-mac) |
 
-## iPhone with a Windows laptop
+Backup needs the Windows app. There is no Mac version that makes backups yet. On the laptop, the button **Add a phone** is called **Add photos** once you have a phone connected.
 
-1. Install **Apple Devices** from the Microsoft Store.
-2. On the iPhone open Settings, Apps, Photos and set **Transfer to Mac or PC** to **Keep Originals**.
-3. Connect the cable, unlock the iPhone, tap **Trust**, and choose it in Dumpy.
+### Android phone and Windows laptop
 
-iPhone support is new and has had little testing. Photos that exist only in iCloud have to be downloaded to the iPhone first.
+**Over Wi-Fi.** Best for every day, because new photos are copied by themselves.
+
+1. Install Dumpy on [the laptop](#install-on-windows) and on [the phone](#install-on-android). Put both on the same Wi-Fi.
+2. On the laptop, choose **Add a phone**, then **Android, Over Wi-Fi**. It shows a square code.
+3. On the phone, tap **Connect my laptop**, then **Scan the laptop**, and point the camera at the square. No camera? Both sides also offer a code to type.
+
+**By USB cable.** Faster for the first big backup. The phone does not need the Dumpy app for this.
+
+1. Connect the phone with a cable that can carry data, and unlock it.
+2. Pull down the notifications on the phone, tap the USB one and choose **File transfer**.
+3. On the laptop, choose **Add a phone**, then **Android, By cable**, then **Continue**.
+
+### iPhone or iPad and Windows laptop
+
+The backup runs **over the USB cable**. Dumpy cannot copy from an iPhone over Wi-Fi. The iPhone needs no app for the backup.
+
+1. On the laptop, install [Dumpy](#install-on-windows) and the free app **Apple Devices** from the Microsoft Store. Open Apple Devices once. Windows needs it to talk to an iPhone.
+2. On the iPhone, open **Settings, Apps, Photos**. At the bottom, set **Transfer to Mac or PC** to **Keep Originals**.
+3. Connect the cable, unlock the iPhone, tap **Trust** and type its passcode.
+4. On the laptop, choose **Add a phone**, then **iPhone, By cable**, then **Continue**.
+5. Keep the iPhone's screen on until the first backup is done.
+
+Good to know:
+
+- **Photos that are only in iCloud do not come over the cable.** To include them, open Settings, your name, iCloud, Photos on the iPhone, choose **Download and Keep Originals**, and wait until they have downloaded.
+- **If iCloud Photos is on**, the iPhone may not let a computer delete photos. If it does, they also disappear from iCloud and your other Apple devices.
+- iPhone support is new and has had little testing. Check the first backup before you delete anything.
+- You can also [install Dumpy on the iPhone](#install-on-iphone-ipad-or-mac) for the globe, your year and videos. It works on its own and does not connect to the laptop.
+
+### Android phone and Mac
+
+The two do not connect, and Dumpy cannot back up the phone to the Mac.
+
+- **On the phone:** install [the Android app](#install-on-android) and choose **Just this phone**. The globe, your year, videos and clearing out photos all work without a laptop.
+- **On the Mac:** install [the web app](#install-on-iphone-ipad-or-mac) and add photos that are already on the Mac. It is for looking back and making things.
+
+### iPhone or iPad and Mac
+
+The two do not connect in Dumpy. Install [the web app](#install-on-iphone-ipad-or-mac) on each one and choose photos on each. They do not share photos with each other.
+
+To copy photos from the iPhone to the Mac, use Apple's own Photos app: connect the cable and import them there. You can then drag them into Dumpy on the Mac. Dumpy's Mac version is not a backup.
+
+### More than one phone
+
+One Windows laptop can hold several phones, Android and iPhone together. Add each one with its own steps above, and set **Whose phone** so that everyone's photos stay apart.
 
 ## What you can do
 
@@ -173,7 +216,8 @@ No account, no ads, no tracking, no cloud. Your photos travel only between your 
 |---|---|
 | The laptop does not find the phone | Same Wi-Fi on both, not a guest network. Open Dumpy on the phone |
 | Windows Firewall asks | Allow Dumpy on private networks |
-| The phone does not show up by cable | Unlock it and choose File transfer, or try another cable. Some only charge |
+| An Android phone does not show up by cable | Unlock it and choose File transfer, or try another cable. Some only charge |
+| An iPhone does not show up by cable | Open Apple Devices once, unlock the iPhone and tap Trust. Dumpy cannot find an iPhone over Wi-Fi |
 | Some photos are missing on the phone | Android Settings, Apps, Dumpy, Permissions, Photos and videos, **Always allow all** |
 | My photos are missing in the installed iPhone or Mac app | Photos added in Safari stay in Safari. Add them again in the installed app |
 | A backup stopped halfway | Start it again. It continues where it stopped |
