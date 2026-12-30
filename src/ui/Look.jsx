@@ -46,7 +46,7 @@ function Tiles({ items, page, prefs, arrivals, year, live, api, onOpen, onInside
   const list = useMemo(() => prefs.reveal === 'off' ? [] : choose(items, year), [items, year, prefs.reveal]), key = list.map(x => x.id).join();
   useEffect(() => { const t = setTimeout(() => scene.current?.photos(list), scene.current?.frames ? 250 : 0); return () => clearTimeout(t); }, [key]);
   useEffect(() => { const it = arrivals[0]; if (it && it.src !== sent.current && prefs.reveal !== 'off') { sent.current = it.src; scene.current?.arrive(it.src, it.id); } }, [arrivals]);
-  return <><canvas ref={ref} className="scene" data-on={!!views[page] || undefined} data-live={live || undefined} aria-hidden="true" /><p ref={hint} className="door" aria-hidden="true"><i />{window.vault || !navigator.maxTouchPoints ? 'Keep scrolling to go inside' : 'Keep spreading to go inside'}</p></>;
+  return <><canvas ref={ref} className="scene" data-on={!!views[page] || undefined} data-live={live || undefined} aria-hidden="true" /><p ref={hint} className="door" aria-hidden="true"><i />Keep scrolling to go inside</p></>;
 }
 
 // The sign of the app, used on its icon and where no globe is in sight.

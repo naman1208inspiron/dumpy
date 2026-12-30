@@ -20,7 +20,7 @@ import { name as NAME } from '../../src/name.json';
 
 // Held upright, a phone is narrow: the globe stands further back so it fits from side to side.
 const tall = innerWidth < innerHeight, far = tall ? Math.min(13.5, 5.6 * innerHeight / innerWidth * .98) : 7.6;
-const VIEWS = { home: { x: 0, y: tall ? .2 : .1, z: far * .9, fade: 1, dive: true }, full: { x: 0, y: 0, z: far * .92, fade: 1, dive: true }, gate: { x: 0, y: .36, z: far, fade: 1 } }, TUNE = { sharp: 2, room: tall ? .95 : 1.42 };
+const VIEWS = { home: { x: 0, y: tall ? .2 : .1, z: far * .9, fade: 1, dive: true }, full: { x: 0, y: 0, z: far * .92, fade: 1, dive: true }, gate: { x: 0, y: .36, z: far, fade: 1 } }, TUNE = { drift: .76, sharp: 2, room: tall ? .95 : 1.42 };
 export const n = v => Number(v) || 0;
 
 

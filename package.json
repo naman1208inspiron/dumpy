@@ -1,7 +1,7 @@
 {
   "name": "photo-vault",
   "productName": "Photo Vault",
-  "version": "0.9.13",
+  "version": "0.9.14",
   "description": "Back up your phone's photos to your laptop, browse them, and safely free up phone space.",
   "main": "src/main/main.js",
   "private": true,
@@ -37,7 +37,7 @@
     "appId": "app.photovault.desktop",
     "productName": "Dumpy",
     "directories": {
-      "output": "release-0.9.13"
+      "output": "release-0.9.14"
     },
     "files": [
       "src/main/**",

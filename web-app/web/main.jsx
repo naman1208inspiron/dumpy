@@ -14,7 +14,7 @@ import { Photos } from '../../phone-app/web/Photos.jsx';
 import { name as NAME } from '../../src/name.json';
 
 const tall = innerWidth < innerHeight, far = tall ? Math.min(13.5, 5.6 * innerHeight / innerWidth * .98) : 7.6, wide = !tall && innerWidth > 900;
-const VIEWS = { home: { x: wide ? .42 : 0, y: tall ? .2 : .1, z: far * .9, fade: 1, dive: true }, full: { x: 0, y: 0, z: far * .92, fade: 1, dive: true }, gate: { x: wide ? .42 : 0, y: tall ? .36 : .1, z: far, fade: 1 } }, TUNE = { sharp: touch ? 2 : 1.5, room: tall ? .95 : 1.42 };
+const VIEWS = { home: { x: wide ? .42 : 0, y: tall ? .2 : .1, z: far * .9, fade: 1, dive: true }, full: { x: 0, y: 0, z: far * .92, fade: 1, dive: true }, gate: { x: wide ? .42 : 0, y: tall ? .36 : .1, z: far, fade: 1 } }, TUNE = { drift: touch && !wide ? .76 : 0, sharp: touch ? 2 : 1.5, room: tall ? .95 : 1.42 };
 const toRow = r => Object.assign([r.id, r.at, r.id[0] === 'v' ? 1 : 0, r.w || 3, r.h || 4, 0, r.secs, r.name, r.size, r.color, 1, null, null, null, r.undated], { shot: r.shot });
 const NEED = 6, DEVICE = isPhone ? 'iPhone' : isPad ? 'iPad' : isMac ? 'Mac' : isAndroid ? 'phone' : 'device', AWAY = `It leaves ${NAME} only. The original stays where it is on your ${DEVICE}.`;
 
